@@ -16,7 +16,9 @@ The walk through the matrices is a drawing, hundreds of times slower than the ma
     sh build.sh        # needs Qt 6 (base), pkg-config, a C++20 compiler
     ./install.sh       # for you alone, without root; --uninstall takes it away
 
-`bubblewrap` is needed for commands; without it NOX still reads and changes files. To speak, NOX needs PipeWire (`pw-record`), `whisper-cli` and a speech model of whisper.cpp in `~/.local/share/whisper`; `ggml-large-v3-turbo-q5_0.bin` (574 MB) understands many languages, the small ones little but English. `nox --help` lists what a desktop can ask of it. In [ZORIA](https://github.com/zoria-project/zoria) NOX also sees the desktop and can act on it, one approved action at a time.
+`bubblewrap` is needed for commands; without it NOX still reads and changes files. To speak, NOX needs PipeWire (`pw-record`), `whisper-cli` and a speech model of whisper.cpp in `~/.local/share/whisper`; `ggml-large-v3-turbo-q5_0.bin` (574 MB) understands many languages, the small ones little but English. `nox --help` lists what a desktop can ask of it. In [ZORIA](https://github.com/zoria-project/zoria) NOX also sees the desktop and can act on it, one approved action at a time: windows, programs, looks and new colours, timers, sound, downloads.
+
+In CODE it is told which compilers, shells and tools are installed, and has tools of its own for gcc, clang, fish and Python beside bash; a file can be checked for mistakes without running it.
 
 Tests: `python3 -m unittest discover tests`. They use a stand-in for the model server; no model is started.
 

@@ -252,6 +252,29 @@ int main(int argc, char** argv) {
         delete m;
         c.llamaServer = server;
     }
+    {   // the end stays in sight while it is written; the smallest step up lets go of it, the very end takes hold again
+        auto say = [&](const QJsonObject& e) { c.handle(QJsonDocument(e).toJson(QJsonDocument::Compact)); spin(120); };
+        QString lots;
+        for (int i = 0; i < 80; ++i) lots += QString("line %1 of a long answer\n").arg(i);
+        say({{"ev", "request"}});
+        say({{"ev", "text"}, {"kind", "assistant"}, {"delta", lots}});
+        QScrollBar* bar = nullptr;
+        for (QScrollArea* a : w.findChildren<QScrollArea*>())
+            if (a->isVisible() && a->verticalScrollBar()->maximum() > 0 && (!bar || a->verticalScrollBar()->maximum() > bar->maximum())) bar = a->verticalScrollBar();
+        OK(bar && bar->value() == bar->maximum());
+        if (bar) {
+            auto more = [&] { say({{"ev", "text"}, {"kind", "assistant"}, {"delta", "and a few more words\n"}}); };
+            more();
+            OK(bar->value() == bar->maximum());
+            bar->setValue(bar->value() - 5);                           // a touchpad's small step
+            const int at = bar->value();
+            more(), more(), more();
+            OK(bar->value() == at && bar->maximum() > at + 20);
+            bar->setValue(bar->maximum());
+            more();
+            OK(bar->value() == bar->maximum());
+        }
+    }
     printf(bad ? "%d wrong\n" : "all right\n", bad);
     return bad ? 1 : 0;
 }

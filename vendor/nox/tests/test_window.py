@@ -34,6 +34,20 @@ def gguf(path, layers=28, width=3584, ff=18944, heads=28, kv=4, cut=None, output
     Path(path).write_bytes(body[:cut] if cut else body)
 
 
+def gguf_of(path, arch, values, tensors):
+    """A model file of any architecture: header values (int, str, or a list of bools) and tensors' sizes, no weights."""
+    def s(t): return struct.pack("<Q", len(t)) + t.encode()
+    def value(v):
+        if isinstance(v, str): return struct.pack("<I", 8) + s(v)
+        if isinstance(v, list): return struct.pack("<IIQ", 9, 7, len(v)) + bytes(int(x) for x in v)
+        return struct.pack("<II", 4, v)
+    head = [s("general.architecture") + value(arch)] + [s(f"{arch}.{k}") + value(v) for k, v in values.items()]
+    body = b"GGUF" + struct.pack("<IQQ", 3, len(tensors), len(head)) + b"".join(head)
+    for name, *dims in tensors:
+        body += s(name) + struct.pack("<I", len(dims)) + b"".join(struct.pack("<Q", d) for d in dims) + struct.pack("<IQ", 0, 0)
+    Path(path).write_bytes(body)
+
+
 LONG = "Done: the report has the right dates now. " + "It read each day as midnight in another time zone, so every date fell back by one. " * 3
 
 
@@ -105,6 +119,50 @@ class ModelFile(unittest.TestCase):
         self.assertEqual((s["layers"], s["width"], s["heads"], s["kv"], s["quant"], s["ctx"]), (28, 3584, 28, 4, "Q4_K_M", 32768))
         self.assertEqual([(m["n"], m["in"], m["out"]) for m in s["mats"]], [("Q", 3584, 3584), ("K", 3584, 512), ("V", 3584, 512), ("O", 3584, 3584), ("gate", 3584, 18944), ("up", 3584, 18944), ("down", 18944, 3584)])
         self.assertEqual(s["mults"], 28 * (2 * 3584 * 3584 + 2 * 3584 * 512 + 3 * 3584 * 18944) + 3584 * 152064)
+
+    def test_attention_over_the_context(self):
+        s = self.shape()
+        self.assertEqual((s["attn"], s["attnWindow"], s["loops"]), (28 * 28 * (128 + 128), 0, 1))
+
+    def of(self, arch, values, tensors):
+        with tempfile.TemporaryDirectory() as d:
+            gguf_of(Path(d) / "m.gguf", arch, values, tensors)
+            server = MockLlama([])
+            server.model_path = str(Path(d) / "m.gguf")
+            server.start()
+            self.addCleanup(server.stop)
+            p = subprocess.run([os.environ.get("NOX_BIN", str(ROOT / "bin/nox")), "--server", server.url, "--workspace", d], input="", capture_output=True, text=True, timeout=30)
+            return next(x for x in map(json.loads, p.stdout.splitlines()) if x["ev"] == "shape")
+
+    def test_a_looped_hybrid_model(self):
+        # Dory 2.0's way, small: blocks 0-1 come in, 2-5 run `num_loops` times, 6-7 go out; a block with recurrent state
+        # (ssm_*) mixes, the next one is the feed-forward half; block 1 is plain attention
+        w, ff = 64, 256
+        mix = lambda b: [(f"blk.{b}.attn_q.weight", w, 16), (f"blk.{b}.attn_k.weight", w, 32), (f"blk.{b}.attn_v.weight", w, 96), (f"blk.{b}.ssm_out.weight", w, w)]
+        att = lambda b: [(f"blk.{b}.attn_q.weight", w, w), (f"blk.{b}.attn_k.weight", w, 32), (f"blk.{b}.attn_v.weight", w, 32), (f"blk.{b}.attn_output.weight", w, w)]
+        ffn = lambda b: [(f"blk.{b}.ffn_up.weight", w, ff), (f"blk.{b}.ffn_down.weight", ff, w)]
+        t = [("token_embd.weight", w, 1000), ("output.weight", w, 1000)] + mix(0) + att(1)
+        for b in range(2, 8): t += mix(b) if b % 2 == 0 else ffn(b)
+        size = lambda blocks: sum(x[1] * x[2] for x in t if any(x[0].startswith(f"blk.{b}.") for b in blocks))
+        s = self.of("dory2", {"block_count": 8, "embedding_length": w, "attention.head_count": 4, "attention.head_count_kv": 2, "attention.key_length": 16,
+                              "attention.value_length": 16, "num_loops": 3, "input_layer_count": 2, "recurrent_layer_count": 4}, t)
+        self.assertEqual((s["loops"], s["loopFrom"], s["loopTo"]), (3, 2, 6))
+        self.assertEqual(s["loopMults"], size(range(2, 6)))
+        self.assertEqual(s["mults"], size([0, 1, 6, 7]) + 3 * size(range(2, 6)) + w * 1000)
+        self.assertEqual([m["n"] for m in s["mats"]], ["Q", "K", "V", "O", "up", "down"])       # a mixing block and its feed-forward one
+        self.assertEqual(s["attn"], 4 * 32)                                                    # only block 1 looks back over the context
+
+    def test_loops_and_a_window(self):
+        # Inkling's way: loop.start..loop.end run loop.count times, most layers see the last tokens only
+        w = 32
+        t = [("token_embd.weight", w, 100)]
+        for b in range(6): t += [(f"blk.{b}.attn_q.weight", w, w), (f"blk.{b}.attn_k.weight", w, w), (f"blk.{b}.ffn_down_exps.weight", 64, w, 8)]
+        s = self.of("inkling2_loop", {"block_count": 6, "embedding_length": w, "attention.head_count": 2, "expert_count": 8, "expert_used_count": 2,
+                                      "loop.count": 3, "loop.start": 2, "loop.end": 4, "attention.sliding_window": 1024,
+                                      "attention.sliding_window_pattern": [1, 1, 0, 1, 1, 0]}, t)
+        block = 2 * w * w + 64 * w * 2
+        self.assertEqual(s["mults"], 4 * block + 3 * 2 * block + w * 100)
+        self.assertEqual((s["window"], s["attn"], s["attnWindow"]), (1024, 2 * 32 * (3 + 1), 2 * 32 * (1 + 1 + 3 + 1)))
 
     def test_the_word_table_counts_once(self):
         self.assertEqual(self.shape()["mults"], self.shape(output=False)["mults"])

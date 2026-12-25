@@ -359,9 +359,17 @@ private:
         if (heads > 0 && under + lineH < r.bottom() - foot) text(p, r.left(), under, std::max(60.0, fx - r.left() - 12), kv > 0 && kv != heads ? QString("%1 heads, %2 for K and V").arg(heads).arg(kv) : QString("%1 heads").arg(heads), k.dim);
         const double cy = std::min(std::max(y - rowGap, top + ah * scale + 10 + lineH) + 24, r.bottom() - foot + 14);
         contextBar(cy);
-        const double mults = c.shape.value("mults").toDouble(), fy = std::min(cy + 2 * lineH + 26, r.bottom() - lineH);
+        // the weights' count, and attention's, which grows with every token already in the conversation
+        const double n = c.contextTokens(), window = c.shape.value("window").toDouble();
+        const double looking = c.shape.value("attn").toDouble() * n + c.shape.value("attnWindow").toDouble() * (window > 0 ? std::min(n, window) : n);
+        const double mults = c.shape.value("mults").toDouble() + looking, fy = std::min(cy + 2 * lineH + 26, r.bottom() - lineH);
         QString said = shortNumber(mults) + " multiplications a token";
+        if (looking >= 1) said += " (" + shortNumber(looking) + " of them attention over " + grouped(n) + " tokens)";
+        if (const int loops = c.shape.value("loops").toInt(); loops > 1)
+            said += QString(" · blocks %1–%2 run %3×").arg(c.shape.value("loopFrom").toInt() + 1).arg(c.shape.value("loopTo").toInt()).arg(loops);
         if (on && c.rate > 0) said += ", " + shortNumber(mults * c.rate) + " a second";
+        if (c.rate > 0 && on) said += QString(" · %1 tokens/s %2").arg(c.rate, 0, 'f', c.rate < 10 ? 1 : 0).arg(c.phase == "read" ? "read" : "written");
+        else if (c.lastWrite > 0) said += QString(" · last answer %1 tokens/s").arg(c.lastWrite, 0, 'f', c.lastWrite < 10 ? 1 : 0) + (c.lastRead > 0 ? QString(", prompt %1").arg(c.lastRead, 0, 'f', 0) : QString());
         text(p, r.left(), fy, r.width() * .62, said, k.dim);
         if (on) text(p, r.left() + r.width() * .55, fy, r.width() * .45, c.phase == "write" && c.rate > 0 ? "a drawing, " + grouped(std::round(layers() * layerSeconds() * c.rate)) + "× slower than it is" : "the walk is a drawing", k.half(), Qt::AlignRight);
         else text(p, r.left() + r.width() * .55, fy, r.width() * .45, "nothing is computed", k.half(), Qt::AlignRight);

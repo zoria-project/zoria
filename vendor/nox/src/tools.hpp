@@ -70,8 +70,6 @@ inline QJsonArray schemas() {
         fn("tasks", "Set the task list. One task per line: [ ] todo, [>] doing, [x] done, [-] dropped. "
                     "A task that needs others first ends with <- and their line numbers, e.g. '[ ] run the tests <- 2, 3'.",
            {{"items", S}}, {"items"}),
-        fn("desktop", "Do something on the user's desktop: one of the actions listed in desktop.md (the user confirms it).",
-           {{"action", S}}, {"action"}),
         fn("zoria", "Read or control the live ZORIAFS desktop filesystem (/zoria). "
                     "op='read'|'ls' inspects safe paths (win/index, panels/index, tasks/index, media/now, sonar/hosts, strata/today, events) without approval. "
                     "op='write'|'touch'|'rm' acts on desktop controls (workspace, preset, media/ctl, panels/<key>/ctl, win/<id>/ctl, tasks/new, tasks/<file>, pins/<app>, strata/note, plumb) after user confirmation.",
@@ -84,7 +82,9 @@ inline QString toolAlias(const QString& n) {
     static const QHash<QString, QString> m{{"read_file", "read"}, {"cat", "read"}, {"view", "read"}, {"list", "ls"},
         {"list_dir", "ls"}, {"glob", "ls"}, {"search", "grep"}, {"write_file", "write"}, {"create", "write"},
         {"edit_file", "edit"}, {"replace", "edit"}, {"shell", "bash"}, {"run", "bash"}, {"todo", "tasks"},
-        {"plan", "tasks"}, {"question", "ask"}, {"zoriafs", "zoria"}};
+        {"plan", "tasks"}, {"question", "ask"}, {"zoriafs", "zoria"},
+        {"create_theme", "new_theme"}, {"make_theme", "new_theme"}, {"new_palette", "new_theme"}, {"palette", "new_theme"}, {"set_theme", "theme"},
+        {"set_preset", "preset"}, {"launch", "open_app"}, {"launch_app", "open_app"}, {"remind", "remember"}};
     return m.value(n, n);
 }
 inline QJsonObject normalize(const QJsonObject& in) {
