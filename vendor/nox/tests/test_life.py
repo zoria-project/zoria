@@ -19,6 +19,17 @@ from mock_server import MockLlama
 NOX = os.environ.get("NOX_BIN") or str(HERE.parent / "bin/nox")
 
 
+def looped_gguf(path, loops=4, most=4):
+    """A header of a looped model (Dory 2.0's keys) and no weights."""
+    import struct
+    def t(x): return struct.pack("<Q", len(x)) + x.encode()
+    def u32(k, v): return t(k) + struct.pack("<II", 4, v)
+    def text(k, v): return t(k) + struct.pack("<I", 8) + t(v)
+    kv = [text("general.architecture", "dory2"), u32("dory2.block_count", 4), u32("dory2.context_length", 65536),
+          u32("dory2.num_loops", loops), u32("dory2.loop_conditioning.max_loops", most), text("dory2.recurrent_kv_cache_mode", "per_loop")]
+    path.write_bytes(b"GGUF" + struct.pack("<IQQ", 3, 0, len(kv)) + b"".join(kv))
+
+
 def free_port():
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -152,6 +163,40 @@ class Life(unittest.TestCase):
         self.assertFalse(answers(port))
         journal = (self.d / "state/nox/journal.md").read_text()
         self.assertTrue("started the model small.gguf" in journal and "let the model go after 1 idle minute" in journal)
+
+    def test_a_llama_server_of_ones_own(self):
+        port = free_port()
+        (self.d / "models/new.gguf").write_bytes(b"GGUF")
+        own = self.d / "own/llama-server"
+        own.parent.mkdir()
+        own.write_text(f"#!/bin/sh\ntouch {self.d / 'own/ran'}\nexec python3 {HERE / 'mock_server.py'} \"$@\"\n")
+        own.chmod(0o755)
+        self.settings(server=f"http://127.0.0.1:{port}", serverProgram=own)
+        ini = lambda: (self.d / "config/nox/nox.ini").read_text()
+        # which program runs is the window's to set, never the desktop's
+        self.run_("--take", input=json.dumps({"set": {"serverProgram": "/bin/false"}}))
+        self.assertTrue(f"serverProgram={own}" in ini() and "/bin/false" not in ini())
+        self.start("--take", stdin=json.dumps({"start": str(self.d / "models/new.gguf")}))
+        self.until(lambda s: s["serving"] and s["starting"] == "")
+        self.assertTrue((self.d / "own/ran").exists())
+
+    def test_context_and_passes_picked_in_the_model_menu(self):
+        port = free_port()
+        looped_gguf(self.d / "models/dory.gguf")
+        own = self.d / "own/llama-server"
+        own.parent.mkdir()
+        own.write_text(f"#!/bin/sh\nprintf '%s\\n' \"$@\" > {self.d / 'own/args'}\nexec python3 {HERE / 'mock_server.py'} \"$@\"\n")
+        own.chmod(0o755)
+        self.settings(server=f"http://127.0.0.1:{port}", serverProgram=own, ctx=51200, loops=4, lastLoop="true",
+                      serverArgs='"--jinja -c 16384 --override-kv dory2.num_loops=int:2,other.key=int:7"')      # quoted: a comma in an ini value
+        self.start("--take", stdin=json.dumps({"start": str(self.d / "models/dory.gguf")}))
+        self.until(lambda s: s["serving"] and s["starting"] == "")
+        args = (self.d / "own/args").read_text().split("\n")
+        # the menu's context comes last, so it counts; the older loop count in the options goes, other overrides stay
+        self.assertEqual(args[args.index("-c", args.index("-c") + 1) + 1], "51200")
+        self.assertIn("other.key=int:7", args)
+        self.assertIn("dory2.num_loops=int:4,dory2.recurrent_kv_cache_mode=str:last_loop", args)
+        self.assertEqual(sum("num_loops" in a for a in args), 1)
 
     def test_what_the_desktop_may_ask_without_words(self):
         port = free_port()

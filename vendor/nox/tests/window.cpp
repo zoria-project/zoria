@@ -211,6 +211,47 @@ int main(int argc, char** argv) {
             d.show(), spin(150), d.grab().save(p + "/12-settings.png");
         } else delete m;
     }
+    {   // a looped model: the model menu offers its context and its passes per token; picked, they are kept
+        const QString dory = ws + "/dory.gguf";
+        QByteArray h("GGUF");
+        auto u32 = [&](quint32 v) { h.append(reinterpret_cast<const char*>(&v), 4); };
+        auto u64 = [&](quint64 v) { h.append(reinterpret_cast<const char*>(&v), 8); };
+        auto text = [&](const QByteArray& t) { u64(t.size()); h.append(t); };
+        auto num = [&](const QByteArray& k, quint32 v) { text(k), u32(4), u32(v); };
+        u32(3), u64(0), u64(5);
+        text("general.architecture"), u32(8), text("dory2");
+        num("dory2.context_length", 65536), num("dory2.num_loops", 4), num("dory2.loop_conditioning.max_loops", 4);
+        text("dory2.recurrent_kv_cache_mode"), u32(8), text("per_loop");
+        { QFile f(dory); OK(f.open(QIODevice::WriteOnly)); f.write(h); }
+        const gguf::Facts facts = gguf::facts(dory);
+        OK(facts.arch == "dory2" && facts.ctx == 65536 && facts.loops == 4 && facts.maxLoops == 4 && facts.loopMode == "per_loop");
+        c.set.modelFile = dory;
+        const QString server = c.llamaServer;
+        if (c.llamaServer.isEmpty()) c.llamaServer = "/bin/true";             // the menu shows them when a llama-server is there
+        QMenu* m = w.modelMenu();
+        QMenu *ctx = nullptr, *loops = nullptr;
+        for (QAction* a : m->actions()) if (a->menu()) { if (a->text().startsWith("Context")) ctx = a->menu(); if (a->text().startsWith("Passes per token")) loops = a->menu(); }
+        OK(ctx && loops);
+        if (ctx && loops) {
+            QStringList sizes, passes;
+            for (QAction* a : ctx->actions()) sizes << a->text();
+            for (QAction* a : loops->actions()) passes << a->text();
+            OK(sizes.contains("64k") && !sizes.contains("128k") && sizes.contains("the model was trained for 64k"));
+            OK(passes.size() == 8 && passes.first() == "As in the file (4)");
+            for (QAction* a : loops->actions()) if (a->text().startsWith("4, one attention cache")) a->trigger();
+            for (QAction* a : ctx->actions()) if (a->text() == "50k") a->trigger();
+            OK(c.set.loops == 4 && c.set.lastLoop && c.set.ctx == 51200);
+            Settings again;
+            again.load();
+            OK(again.loops == 4 && again.lastLoop && again.ctx == 51200);
+            const QStringList args = c.serverArgsFor(dory);
+            OK(args.contains("51200") && args.contains("dory2.num_loops=int:4,dory2.recurrent_kv_cache_mode=str:last_loop"));
+            c.pickLoops(0, false), c.pickCtx(0);
+            OK(!c.serverArgsFor(dory).join(' ').contains("num_loops") && c.set.ctx == 0);
+        }
+        delete m;
+        c.llamaServer = server;
+    }
     printf(bad ? "%d wrong\n" : "all right\n", bad);
     return bad ? 1 : 0;
 }

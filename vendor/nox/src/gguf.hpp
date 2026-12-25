@@ -98,28 +98,50 @@ inline QJsonObject shape(const QMap<QString, QVariant>& kv, const QList<Tensor>&
             {"experts", experts}, {"used", used}, {"mats", mats}, {"mults", all}};
 }
 
-inline QJsonObject read(const QString& path) {
+// the header's values, and its tensors' names and sizes when list is given; false for a file that is not a model
+inline bool header(const QString& path, QMap<QString, QVariant>& kv, QList<Tensor>* list) {
     QFile f(path);
-    if (!f.open(QIODevice::ReadOnly)) return {};
+    if (!f.open(QIODevice::ReadOnly)) return false;
     const qint64 n = std::min<qint64>(f.size(), 256 << 20);         // the header with its word list is a few megabytes
     const uchar* p = n > 24 ? f.map(0, n) : nullptr;
-    if (!p) return {};
+    if (!p) return false;
     Reader r(p, n);
-    if (r.num<quint32>() != 0x46554747 || r.num<quint32>() < 2) return {};
+    if (r.num<quint32>() != 0x46554747 || r.num<quint32>() < 2) return false;
     const quint64 tensors = r.num<quint64>(), values = r.num<quint64>();
-    if (tensors > 1000000 || values > 100000) return {};
-    QMap<QString, QVariant> kv;
+    if (tensors > 1000000 || values > 100000) return false;
     for (quint64 i = 0; i < values && !r.bad; ++i) { const QString k = r.text(); const quint32 t = r.num<quint32>(); const QVariant v = value(r, t); kv.insert(k, v); }
-    QList<Tensor> list;
-    for (quint64 i = 0; i < tensors && !r.bad; ++i) {
+    for (quint64 i = 0; list && i < tensors && !r.bad; ++i) {
         Tensor t{r.text(), {}};
         const quint32 dims = r.num<quint32>();
-        if (dims > 8) return {};
+        if (dims > 8) return false;
         for (quint32 d = 0; d < dims; ++d) t.dims << double(r.num<quint64>());
         r.skip(4 + 8);                                              // its type and where it lies
-        list << t;
+        *list << t;
     }
-    return r.bad ? QJsonObject() : shape(kv, list);
+    return !r.bad;
+}
+
+inline QJsonObject read(const QString& path) {
+    QMap<QString, QVariant> kv;
+    QList<Tensor> list;
+    return header(path, kv, &list) ? shape(kv, list) : QJsonObject();
+}
+
+// What a model is started with: the context it was trained for and, for a looped model (Dory 2.0), how many passes per
+// token its file runs, the most it allows and how it keeps its attention cache. Zero when the file does not say.
+struct Facts { QString arch; int ctx = 0, loops = 0, maxLoops = 0; QString loopMode; };
+inline Facts facts(const QString& path) {
+    QMap<QString, QVariant> kv;
+    if (!header(path, kv, nullptr)) return {};
+    Facts f;
+    f.arch = kv.value("general.architecture").toString();
+    f.ctx = kv.value(f.arch + ".context_length").toInt();
+    f.loops = kv.value(f.arch + ".num_loops").toInt();
+    if (f.loops > 0) {
+        f.maxLoops = kv.contains(f.arch + ".loop_conditioning.max_loops") ? kv.value(f.arch + ".loop_conditioning.max_loops").toInt() : std::max(f.loops, 4);
+        f.loopMode = kv.value(f.arch + ".recurrent_kv_cache_mode").toString();
+    }
+    return f;
 }
 
 // the same from Ollama's /api/show: the file it names when it may be read, else the values and tensors it lists

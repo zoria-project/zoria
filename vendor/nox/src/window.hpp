@@ -256,7 +256,7 @@ public:
         auto* add = new QPushButton("Add...");
         add->setAutoDefault(false);
         server = line("Server", s.server), model = line("Model", s.model, "what the server serves");
-        workspace = line("Folder it works in", s.workspace, "the folder of what you send"), dirs = line("More folders with models", s.modelDirs, "one:another", add), args = line("llama-server options", s.serverArgs), voice = line("Speech model", s.voiceModel, "the best in ~/.local/share/whisper");
+        workspace = line("Folder it works in", s.workspace, "the folder of what you send"), dirs = line("More folders with models", s.modelDirs, "one:another", add), args = line("llama-server options", s.serverArgs), program = line("llama-server program", s.serverProgram, "the llama-server on PATH"), voice = line("Speech model", s.voiceModel, "the best in ~/.local/share/whisper");
         connect(add, &QPushButton::clicked, this, [this] { if (const QString d = QFileDialog::getExistingDirectory(this, "A folder with models"); !d.isEmpty()) dirs->setText(dirs->text().trimmed().isEmpty() ? d : dirs->text().trimmed() + ":" + d); });
         unload = new QSpinBox;
         unload->setRange(0, 120), unload->setValue(s.unloadAfter), unload->setSpecialValueText("never"), unload->setSuffix(" idle minutes");
@@ -278,13 +278,13 @@ public:
     }
     Settings said() const {
         Settings n = s;
-        n.server = server->text().trimmed(), n.model = model->text().trimmed(), n.workspace = workspace->text().trimmed(), n.modelDirs = dirs->text().trimmed(), n.serverArgs = args->text().trimmed(), n.voiceModel = voice->text().trimmed();
+        n.server = server->text().trimmed(), n.model = model->text().trimmed(), n.workspace = workspace->text().trimmed(), n.modelDirs = dirs->text().trimmed(), n.serverArgs = args->text().trimmed(), n.serverProgram = program->text().trimmed(), n.voiceModel = voice->text().trimmed();
         if (n.server.isEmpty()) n.server = Settings().server;
         if (!n.server.contains("://")) n.server.prepend("http://");
         n.unloadAfter = unload->value(), n.autoStart = start->isChecked(), n.moving = moving->isChecked(), n.zoriafs = fs->isChecked();
         return n;
     }
-    QLineEdit *server, *model, *workspace, *dirs, *args, *voice;
+    QLineEdit *server, *model, *workspace, *dirs, *args, *program, *voice;
     QSpinBox* unload;
     QCheckBox *start, *moving, *fs;
 private:
@@ -654,6 +654,31 @@ public:
                 QAction* a = (more ? more : m)->addAction(f.name + QString("  ·  %1 GB").arg(f.size / 1073741824.0, 0, 'f', 1));
                 a->setEnabled(may);
                 connect(a, &QAction::triggered, this, [this, p = f.path] { c.startModel(p); });
+            }
+        }
+        if (!c.llamaServer.isEmpty()) {                             // what the model NOX starts is started with
+            const gguf::Facts f = c.set.modelFile.isEmpty() ? gguf::Facts{} : gguf::facts(c.set.modelFile);
+            const QString again = c.serving() ? "  (starts it again)" : QString();
+            auto tokens = [](int n) { return n % 1024 == 0 ? QString::number(n / 1024) + "k" : QString::number(n); };
+            auto pick = [&](QMenu* in, const QString& t, bool on, std::function<void()> act) {
+                QAction* a = in->addAction(t);
+                a->setCheckable(true), a->setChecked(on), a->setEnabled(!c.busy);
+                connect(a, &QAction::triggered, this, act);
+            };
+            m->addSeparator();
+            QMenu* ctx = m->addMenu("Context  ·  " + (c.set.ctx ? tokens(c.set.ctx) : QString("as in the options")));
+            pick(ctx, "As in the llama-server options" + again, c.set.ctx == 0, [this] { c.pickCtx(0); });
+            for (int n : {4096, 8192, 16384, 32768, 51200, 65536, 131072, 262144})
+                if (!f.ctx || n <= f.ctx) pick(ctx, tokens(n) + again, c.set.ctx == n, [this, n] { c.pickCtx(n); });
+            if (f.ctx) { QAction* t = ctx->addAction("the model was trained for " + tokens(f.ctx)); t->setEnabled(false); }
+            if (f.loops > 0) {
+                const QString now = c.set.loops ? QString::number(std::min(c.set.loops, f.maxLoops)) + (c.set.lastLoop ? ", one cache" : "") : "as in the file (" + QString::number(f.loops) + ")";
+                QMenu* loops = m->addMenu("Passes per token  ·  " + now);
+                pick(loops, "As in the file (" + QString::number(f.loops) + ")" + again, c.set.loops == 0, [this] { c.pickLoops(0, false); });
+                for (int n = 1; n <= f.maxLoops; ++n) {
+                    pick(loops, QString::number(n) + (n == 1 ? "  ·  fastest" : "") + again, c.set.loops == n && !c.set.lastLoop, [this, n] { c.pickLoops(n, false); });
+                    if (n > 1) pick(loops, QString::number(n) + ", one attention cache  ·  less memory" + again, c.set.loops == n && c.set.lastLoop, [this, n] { c.pickLoops(n, true); });
+                }
             }
         }
         m->addSeparator();

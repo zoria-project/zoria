@@ -28,6 +28,8 @@
 #include <functional>
 #include <optional>
 
+#include "gguf.hpp"
+
 namespace nox {
 
 inline QString envDir(const char* var, const char* otherwise) { const QString d = qEnvironmentVariable(var); return d.isEmpty() ? QDir::homePath() + otherwise : d; }
@@ -59,9 +61,11 @@ inline QString shellProgram() { return QStandardPaths::findExecutable("qs"); }
 // ---------------------------------------------------------------------------------------------- settings
 struct Settings {
     QString server = "http://127.0.0.1:8080", workspace, model, mode = "general", write = "ask", exec = "ask", outside = "ask";
-    QString modelDirs, serverArgs, modelFile, voiceModel;
+    QString modelDirs, serverArgs, modelFile, voiceModel, serverProgram;
     bool autoStart = false, moving = true, zoriafs = true;
     int unloadAfter = 10;
+    int ctx = 0, loops = 0;            // 0: as the llama-server options (or the model file) have it
+    bool lastLoop = false;             // a looped model keeps one attention cache, not one per pass
 
     static QSettings& file() { static QSettings s(configDir() + "/nox/nox.ini", QSettings::IniFormat); return s; }
     void load() {
@@ -71,15 +75,22 @@ struct Settings {
 #endif
         auto text = [&](const char* k, QString& v) { v = f.value(k, v).toString(); };
         text("server", server), text("workspace", workspace), text("model", model), text("mode", mode), text("write", write), text("exec", exec), text("outside", outside);
-        text("modelDirs", modelDirs), text("serverArgs", serverArgs), text("modelFile", modelFile), text("voiceModel", voiceModel);
+        text("modelDirs", modelDirs), text("serverArgs", serverArgs), text("modelFile", modelFile), text("voiceModel", voiceModel), text("serverProgram", serverProgram);
         autoStart = f.value("autoStart", autoStart).toBool(), moving = f.value("moving", moving).toBool(), zoriafs = f.value("zoriafs", zoriafs).toBool();
         unloadAfter = std::clamp(f.value("unloadAfter", unloadAfter).toInt(), 0, 120);
+        ctx = std::clamp(f.value("ctx", ctx).toInt(), 0, 1 << 24), loops = std::clamp(f.value("loops", loops).toInt(), 0, 64), lastLoop = f.value("lastLoop", lastLoop).toBool();
         check();
     }
     void check() {
         if (mode != "desktop" && mode != "code") mode = "general";
         for (QString* v : {&write, &exec, &outside}) if (*v != "allow" && *v != "never") *v = "ask";     // a level nobody knows is the careful one
         if (server.trimmed().isEmpty()) server = "http://127.0.0.1:8080";
+    }
+    // A llama-server of one's own (a build that knows a newer model), set in the window only; '' means the one on PATH
+    QString program() const {
+        const QString p = serverProgram.startsWith("~/") ? QDir::homePath() + serverProgram.mid(1) : serverProgram;
+        const QFileInfo f(p);
+        return !p.isEmpty() && f.isFile() && f.isExecutable() ? f.absoluteFilePath() : QString();
     }
     static bool isHere(const QString& url) { const QString h = QUrl(url).host(); return h == "localhost" || h == "127.0.0.1" || h == "::1"; }
     // What the desktop may set for you. What NOX may do is not among it: only its own window sets that. The model's address is,
@@ -93,8 +104,9 @@ struct Settings {
     void save() const {
         QSettings& f = file();
         f.setValue("server", server), f.setValue("workspace", workspace), f.setValue("model", model), f.setValue("mode", mode), f.setValue("write", write), f.setValue("exec", exec);
-        f.setValue("outside", outside), f.setValue("modelDirs", modelDirs), f.setValue("serverArgs", serverArgs), f.setValue("modelFile", modelFile), f.setValue("voiceModel", voiceModel);
+        f.setValue("outside", outside), f.setValue("modelDirs", modelDirs), f.setValue("serverArgs", serverArgs), f.setValue("modelFile", modelFile), f.setValue("voiceModel", voiceModel), f.setValue("serverProgram", serverProgram);
         f.setValue("autoStart", autoStart), f.setValue("moving", moving), f.setValue("zoriafs", zoriafs), f.setValue("unloadAfter", unloadAfter);
+        f.setValue("ctx", ctx), f.setValue("loops", loops), f.setValue("lastLoop", lastLoop);
         f.sync();
     }
 private:
@@ -362,7 +374,7 @@ public:
     struct ModelFile { QString path, name; double size; };
     QList<Server> servers;
     QList<ModelFile> modelFiles;
-    QString llamaServer, ollamaProgram, starting, idleStopped, llamaAt;
+    QString llamaServer, ollamaProgram, starting, idleStopped, llamaAt, relaunch;
     bool looking = false, looked = false;
     bool serving() const { return llama || ollama; }
     static QString ollamaUrl() {
@@ -395,7 +407,7 @@ public:
             for (const auto& v : o.value("servers").toArray()) { const auto s = v.toObject(); servers << Server{plainUrl(s.value("url").toString()), s.value("model").toString(), s.value("n_ctx").toInt()}; }
             for (const auto& v : o.value("files").toArray()) { const auto s = v.toObject(); modelFiles << ModelFile{s.value("path").toString(), s.value("name").toString(), s.value("size").toDouble()}; }
             std::sort(modelFiles.begin(), modelFiles.end(), [](const ModelFile& a, const ModelFile& b) { return a.name.localeAwareCompare(b.name) < 0; });
-            llamaServer = o.value("llama_server").toString(), ollamaProgram = o.value("ollama").toString();
+            llamaServer = set.program().isEmpty() ? o.value("llama_server").toString() : set.program(), ollamaProgram = o.value("ollama").toString();
             if (!pointedAt.isEmpty()) whatWasThere(std::exchange(pointedAt, {}));
             if (!starting.isEmpty() && answers(plainUrl(set.server))) modelIsUp(); else { startWanted(); dispatch(); }
             changed();
@@ -487,10 +499,13 @@ public:
         set.modelFile = path;
         set.save();
         starting = QFileInfo(path).fileName(), lastError.clear();
-        static const QRegularExpression port(":(\\d+)/?$"), space("\\s+");
+        static const QRegularExpression port(":(\\d+)/?$");
         const auto m = port.match(set.server);
-        llama = child([this](int code) { startFailed("llama-server stopped (" + QString::number(code) + ")"); });
-        llama->start(llamaServer, QStringList{"-m", path, "--host", "127.0.0.1", "--port", m.hasMatch() ? m.captured(1) : "8080"} + set.serverArgs.split(space, Qt::SkipEmptyParts));
+        llama = child([this](int code) {
+            if (!relaunch.isEmpty()) { QTimer::singleShot(0, this, [this] { startModel(std::exchange(relaunch, {})); }); return; }
+            startFailed("llama-server stopped (" + QString::number(code) + ")");
+        });
+        llama->start(llamaServer, QStringList{"-m", path, "--host", "127.0.0.1", "--port", m.hasMatch() ? m.captured(1) : "8080"} + serverArgsFor(path));
         tries = 0, waitModel.start();
         note("started the model " + starting);
         changed();
@@ -513,6 +528,38 @@ public:
         tries = 0, waitModel.start();
         changed();
         return true;
+    }
+    // the llama-server options for a file: the settings' own, then the context and loop count picked in the model menu
+    QStringList serverArgsFor(const QString& path) const {
+        static const QRegularExpression space("\\s+");
+        QStringList args = set.serverArgs.split(space, Qt::SkipEmptyParts);
+        if (set.ctx > 0) args << "-c" << QString::number(set.ctx);                     // the last -c is the one that counts
+        const gguf::Facts f = set.loops > 0 ? gguf::facts(path) : gguf::Facts{};
+        if (f.loops > 0) {
+            const QStringList mine{f.arch + ".num_loops", f.arch + ".recurrent_kv_cache_mode"};
+            for (qsizetype i = 0; i < args.size(); ++i) {                                // an older loop count in the options goes
+                const bool joined = args[i].startsWith("--override-kv="), apart = args[i] == "--override-kv" && i + 1 < args.size();
+                if (!joined && !apart) continue;
+                QStringList keep;
+                for (const QString& part : (joined ? args[i].mid(14) : args[i + 1]).split(',')) if (!mine.contains(part.section('=', 0, 0).trimmed())) keep << part;
+                if (keep.isEmpty()) { args.remove(i, apart ? 2 : 1); --i; }
+                else if (joined) args[i] = "--override-kv=" + keep.join(',');
+                else args[i + 1] = keep.join(',');
+            }
+            args << "--override-kv" << f.arch + ".num_loops=int:" + QString::number(std::min(set.loops, f.maxLoops))
+                                       + (set.lastLoop ? "," + f.arch + ".recurrent_kv_cache_mode=str:last_loop" : QString());
+        }
+        return args;
+    }
+    // A context size or loop count picked in the model menu: kept, and the model NOX runs starts again with it
+    void pickCtx(int n) { set.ctx = std::max(0, n); set.save(); restartModel(); changed(); }
+    void pickLoops(int n, bool last) { set.loops = std::max(0, n), set.lastLoop = n > 0 && last; set.save(); restartModel(); changed(); }
+    void restartModel() {
+        if (!llama || busy || set.modelFile.isEmpty()) return;
+        relaunch = set.modelFile;
+        idleStopped.clear();
+        llama->terminate();
+        note("started the model again with other options");
     }
     void stopModel() {
         idleStopped.clear();
