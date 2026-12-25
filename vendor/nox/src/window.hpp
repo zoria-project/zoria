@@ -288,6 +288,89 @@ private:
     bool held = false;
 };
 
+// A file NOX touched, read in its place: the plain text, or what changed in it since NOX first touched it. It follows the
+// file while NOX works on it and stays where you read.
+class Reader : public QWidget {
+public:
+    std::function<void()> closed = [] {};
+    QString path;
+    QPlainTextEdit* page;
+    QPushButton *text, *changes;
+    Reader(Core& core, const Look& look) : c(core), k(look) {
+        auto* v = new QVBoxLayout(this);
+        v->setContentsMargins(0, 0, 0, 0), v->setSpacing(8);
+        auto* h = new QHBoxLayout;
+        h->setSpacing(8);
+        auto make = [&](const QString& t, const char* kind) { auto* b = new QPushButton(t); b->setProperty("kind", kind), b->setFocusPolicy(Qt::TabFocus), h->addWidget(b); return b; };
+        auto* back = make("‹ ALL FILES", "flat");
+        back->setToolTip("Back to the tree (Esc)");
+        connect(back, &QPushButton::clicked, this, [this] { closed(); });
+        name = new QLabel;
+        name->setTextFormat(Qt::PlainText), name->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred), h->addWidget(name, 1);
+        count = new QLabel;
+        count->setTextFormat(Qt::PlainText), count->setObjectName("dim"), h->addWidget(count);
+        text = make("TEXT", "small"), changes = make("CHANGES", "small");
+        for (QPushButton* b : {text, changes}) b->setCheckable(true), connect(b, &QPushButton::clicked, this, [this, b] { show(path, b == changes); });
+        page = new QPlainTextEdit;
+        page->setObjectName("page"), page->setAccessibleName("The file"), page->setReadOnly(true), page->setLineWrapMode(QPlainTextEdit::NoWrap), page->setFrameShape(QFrame::NoFrame);
+        page->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
+        v->addLayout(h), v->addWidget(page, 1);
+    }
+    void open(const QString& p) { path.clear(); show(p, false); if (added + removed > 0) show(p, true); page->setFocus(); }      // what is new comes first
+    void show(const QString& p, bool what) {
+        const QFileInfo i(c.placeOf(p));
+        const bool same = p == path && what == diff;
+        if (same && i.lastModified() == seen && i.size() == size) return;
+        path = p, diff = what, seen = i.lastModified(), size = i.size();
+        const nox::Text now = nox::textOf(i.filePath());
+        const bool knows = c.before.contains(p);
+        QList<nox::Line> all;
+        if (knows && now.trouble.isEmpty()) all = nox::changesBetween(c.before.value(p), now.text);
+        added = removed = 0;
+        for (const auto& l : all) added += l.kind == '+', removed += l.kind == '-';
+        const int y = page->verticalScrollBar()->value(), x = page->horizontalScrollBar()->value();
+        QList<QTextEdit::ExtraSelection> marks;
+        if (!now.trouble.isEmpty()) page->setPlainText(now.trouble);
+        else if (!diff) page->setPlainText(now.text);
+        else if (added + removed == 0) page->setPlainText(knows ? "Nothing in it changed since NOX first read it." : "NOX did not read or change its text yet, so there is nothing to compare.");
+        else {
+            const QList<nox::Line> few = nox::around(all);
+            QStringList out;
+            for (const auto& l : few) out << (l.kind == '~' ? "   ··· " + l.text : QString(l.kind == '-' ? "− " : l.kind == '+' ? "+ " : "  ") + l.text);
+            page->setPlainText(out.join('\n'));
+            QTextBlock b = page->document()->begin();
+            for (const auto& l : few) {
+                if (l.kind != ' ') {
+                    QTextEdit::ExtraSelection s;
+                    s.cursor = QTextCursor(b), s.cursor.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
+                    if (l.kind == '~') s.format.setForeground(k.half());
+                    else { s.format.setForeground(l.kind == '+' ? k.fg : k.critical); if (l.kind == '+') s.format.setBackground(k.raised); }
+                    marks << s;
+                }
+                b = b.next();
+            }
+        }
+        page->setExtraSelections(marks);
+        if (same) page->verticalScrollBar()->setValue(y), page->horizontalScrollBar()->setValue(x);
+        text->setChecked(!diff), changes->setChecked(diff);
+        count->setText(added + removed ? QString("+%1 −%2").arg(added).arg(removed) : QString());
+        fit();
+    }
+    void follow() { if (isVisible() && !path.isEmpty()) show(path, diff); }
+    void dress() { seen = {}; follow(); fit(); }
+protected:
+    void resizeEvent(QResizeEvent* e) override { QWidget::resizeEvent(e); fit(); }
+private:
+    void fit() { name->setText(name->fontMetrics().elidedText(path, Qt::ElideLeft, std::max(40, name->width()))), name->setToolTip(path); }
+    Core& c;
+    const Look& k;
+    QLabel *name, *count;
+    bool diff = false;
+    int added = 0, removed = 0;
+    QDateTime seen;
+    qint64 size = -1;
+};
+
 class SettingsDialog : public QDialog {
 public:
     SettingsDialog(const Settings& now, QWidget* p) : QDialog(p), s(now) {
@@ -378,11 +461,11 @@ public:
         connect(&soon, &QTimer::timeout, this, [this] { refresh(); });
         c.changed = [this] { if (!soon.isActive()) soon.start(); };
         c.spoke = [this] { if (!soon.isActive()) soon.start(); };
-        c.cleared = [this] { shown = 0; empty(list); };
+        c.cleared = [this] { shown = 0; empty(list); shut(); };
         c.wanted = [this] { if (c.waiting() && !isActiveWindow()) QApplication::alert(this); };
 
         auto key = [this](const QKeySequence& s, std::function<void()> f) { connect(new QShortcut(s, this), &QShortcut::activated, this, f); };
-        key(Qt::Key_Escape, [this] { if (voice.on()) voice.drop(); else if (pages->currentIndex() == 1) c.cancelOverride(); else if (open >= 0) show_(-1); });
+        key(Qt::Key_Escape, [this] { if (voice.on()) voice.drop(); else if (pages->currentIndex() == 1) c.cancelOverride(); else if (!reader->path.isEmpty()) shut(); else if (open >= 0) show_(-1); });
         key(QKeySequence("Ctrl+N"), [this] { fresh(); });
         key(QKeySequence("Ctrl+."), [this] { c.stop(); });
         key(QKeySequence("Ctrl+,"), [this] { settings(); });
@@ -399,10 +482,12 @@ public:
 
     void show_(int w) {                                               // a view large, or none
         open = w;
-        if (w >= 0) big->which = w;
+        reader->path.clear();
+        if (w >= 0) big->which = w, big->d.under.clear(), big->d.places.clear(), big->update();
         arrange();
         if (w < 0) field->setFocus();
     }
+    void shut() { reader->path.clear(); arrange(); }                  // the file is put away, the tree is there again
     void bring() { c.meetShell(); if (isMinimized()) showNormal(); show(); raise(); activateWindow(); field->setFocus(); if (!c.busy) c.findModels(); }
     static bool quiet(const QJsonObject& o) { return !o.contains("attach") && !o.contains("send") && !o.contains("start"); }      // nothing for you to look at
     void take(const QJsonObject& o) {                                 // from the desktop: things to send along, and maybe words
@@ -417,6 +502,7 @@ public:
     // the parts the tests look at
     Field* field = nullptr;
     Large* big = nullptr;
+    Reader* reader = nullptr;                                         // over the tree of files while one of them is read
     QWidget *side = nullptr, *largePane = nullptr, *talkPane = nullptr;
     QStackedWidget* pages = nullptr;
     QList<Cell*> cells, minis;
@@ -586,6 +672,10 @@ private:
         h->addWidget(back), v->addLayout(h);
         big = new Large(c, k);
         v->addWidget(big, 1);
+        reader = new Reader(c, k);
+        reader->hide(), v->addWidget(reader, 1);
+        big->opened = [this](const QString& f) { reader->open(f); arrange(); };
+        reader->closed = [this] { shut(); };
         auto* m = new QHBoxLayout;
         m->setSpacing(12);
         for (int i = 0; i < 4; ++i) {
@@ -762,6 +852,8 @@ private:
         const bool narrow = width() < 860;
         side->setVisible(open < 0 && !narrow);
         largePane->setVisible(open >= 0);
+        const bool reads = open == Files && !reader->path.isEmpty();
+        big->setVisible(!reads), reader->setVisible(reads);
         talkPane->setVisible(open < 0 || !narrow);
         workB->setVisible(narrow);
         workB->setText(open >= 0 ? "TALK" : "WORK");
@@ -822,6 +914,7 @@ private:
         } else pages->setCurrentIndex(0);
         for (Cell* x : cells + minis) if (x->isVisible()) x->update();
         if (big->isVisible()) big->update();
+        reader->follow();
         beat();
     }
     static void again(QWidget* w) { w->style()->unpolish(w), w->style()->polish(w); }
@@ -839,7 +932,9 @@ private:
         lastLabel = label(words(m), m.role == "user" || m.role == "assistant" ? "said" : m.role == "error" ? "error" : m.role == "reasoning" ? "thought" : "dim", true);
         lastLabel->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
         lastLabel->setFocusPolicy(Qt::ClickFocus);
-        lastLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::MinimumExpanding);      // a long word wraps the column, never widens it
+        QSizePolicy fits(QSizePolicy::Ignored, QSizePolicy::Preferred);      // a long word wraps the column, never widens it; and the
+        fits.setHeightForWidth(true);                                 // height is that of the width it has, or an empty screen grows under it
+        lastLabel->setSizePolicy(fits);
         v->addWidget(lastLabel);
         if (m.text.trimmed().isEmpty() && !m.attached.isEmpty()) lastLabel->hide();
         if (!m.attached.isEmpty()) v->addWidget(label("with " + m.attached.join(", "), "dim", true));
@@ -956,6 +1051,7 @@ private:
             #thought { color: @half; font-size: @spx; font-style: italic; } #change { color: @dim; font-size: @spx; }
             #you { background: @raised; border-radius: @rpx; } #card QScrollBar:vertical { background: @raised; } #card { background: @raised; border: 1px solid @line; border-radius: @rpx; }
             #field { background: @alt; border: 1px solid @faint; border-radius: @rpx; padding: 5px 7px; selection-background-color: @accent; selection-color: @onAccent; } #field:focus { border-color: @line; }
+            #page { background: transparent; border: none; font-size: @spx; selection-background-color: @accent; selection-color: @onAccent; }
             QLabel { selection-background-color: @accent; selection-color: @onAccent; }
             QPushButton { outline: none; background: transparent; border: 1px solid @faint; border-radius: @rpx; padding: 4px 11px; }
             QPushButton:hover { border-color: @line; background: @alt; } QPushButton:focus { border-color: @line; } QPushButton:pressed { background: @raised; }
@@ -972,13 +1068,14 @@ private:
             QLineEdit, QSpinBox { background: @alt; border: 1px solid @faint; border-radius: @rpx; padding: 4px 7px; selection-background-color: @accent; selection-color: @onAccent; } QLineEdit:focus, QSpinBox:focus { border-color: @line; }
             QCheckBox { spacing: 8px; }
             QScrollBar:vertical { background: transparent; width: 8px; margin: 0; } QScrollBar::handle:vertical { background: @faint; min-height: 28px; } QScrollBar::handle:vertical:hover { background: @dim; } QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page { background: none; height: 0; }
+            QScrollBar:horizontal { background: transparent; height: 8px; margin: 0; } QScrollBar::handle:horizontal { background: @faint; min-width: 28px; } QScrollBar::handle:horizontal:hover { background: @dim; } QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; }
         )";
         const QList<QPair<QString, QString>> put{{"@onAccent", t.onAccent}, {"@accent", t.accent}, {"@lineDim", t.lineDim}, {"@line", t.line}, {"@raised", t.bgRaised}, {"@alt", t.bgAlt}, {"@bg", t.bg}, {"@fg", t.fg}, {"@half", k.half().name()}, {"@dim", t.fgDim}, {"@faint", t.fgFaint},
             {"@critical", t.critical}, {"@amber", t.amber}, {"@font", QString(t.font).remove('"')}, {"@npx", QString("%1px").arg(n)}, {"@spx", QString("%1px").arg(sm)}, {"@bpx", QString("%1px").arg(qRound(17 * u))}, {"@hpx", QString("%1px").arg(qRound(24 * u))}, {"@rpx", QString("%1px").arg(k.radius)}};
         for (const auto& [a, b] : put) s.replace(a, b);
         qApp->setStyleSheet(s);
         for (Cell* x : cells + minis) x->update();
-        big->update(), field->fit();
+        big->update(), field->fit(), reader->dress();
     }
 };
 

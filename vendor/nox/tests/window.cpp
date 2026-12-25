@@ -80,6 +80,36 @@ int main(int argc, char** argv) {
     for (const nox::Task& t : c.tasks) done += t.state == "done";
     OK(done >= 4);
     for (int i : {Tasks, Files, Flow}) { w.minis[i]->click(); OK(w.big->which == i); picture(w, QString("5-%1").arg(ui::title(i)).toLower().toUtf8()); }
+    {   // a click on a file reads it in NOX: what changed in it, and its plain text; Esc goes back to the tree, then out
+        w.show_(Files), spin(100);
+        QString at;
+        QPointF spot;
+        for (const auto& f : w.big->d.places) if (f.second.endsWith("dates.txt")) at = f.second, spot = f.first.center();
+        OK(!at.isEmpty());
+        auto press = [&](const QPointF& p) { for (auto t : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) { QMouseEvent e(t, p, w.big->mapToGlobal(p), Qt::LeftButton, t == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton, Qt::NoModifier); QApplication::sendEvent(w.big, &e); } };
+        press(spot), spin(100);
+        OK(w.reader->isVisible() && !w.big->isVisible() && w.reader->changes->isChecked());
+        OK(w.reader->page->toPlainText().contains("− ") && w.reader->page->toPlainText().contains("+ ") && w.reader->page->toPlainText().contains("12 May"));
+        picture(w, "6a-changes");
+        w.reader->text->click();
+        OK(w.reader->page->toPlainText() == read(ws + "/report/dates.txt") && w.reader->page->isReadOnly());
+        picture(w, "6b-text");
+        // a command changes it: the page follows, and the tree counts it
+        const QString old = read(ws + "/report/dates.txt");
+        QFile f(ws + "/report/dates.txt");
+        if (f.open(QIODevice::Append)) f.write("a line of a command's\n"), f.close();
+        c.handle(QJsonDocument(QJsonObject{{"ev", "tool"}, {"id", "x1"}, {"name", "bash"}, {"state", "done"}}).toJson(QJsonDocument::Compact));
+        OK(until([&] { return w.reader->page->toPlainText().contains("a line of a command's"); }, 3000));
+        int plus = 0;
+        for (const auto& t : c.files) if (t.path == at) plus = t.added;
+        w.reader->changes->click();
+        OK(plus > 0 && w.reader->page->toPlainText().count("\n+ ") + w.reader->page->toPlainText().startsWith("+ ") == plus);
+        if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) f.write(old.toUtf8()), f.close();
+        OK(nox::changesBetween("a\nb\nc\n", "a\nx\nc\nd\n").size() == 5 && nox::changesBetween("", "").isEmpty() && nox::changesBetween("a\n", "a\n").size() == 1);
+        QMetaObject::invokeMethod(w.findChildren<QShortcut*>().first(), "activated");      // Esc
+        spin(60);
+        OK(!w.reader->isVisible() && w.big->isVisible() && w.open == Files);
+    }
     w.show_(Matrices);
     picture(w, "6-still");
     CLICK("MATRICES");                                                 // the open one closes
@@ -274,6 +304,29 @@ int main(int argc, char** argv) {
             more();
             OK(bar->value() == bar->maximum());
         }
+    }
+    {   // a message that comes whole, in one piece, is as high as its words need at the width it has, no higher
+        const QString text = QStringLiteral("The check passes now, so the next step is to compile it with every warning on and to run it once. ").repeated(6);
+        for (int i = 0; i < 6; ++i)
+            for (const char* kind : {"reasoning", "assistant"}) {
+                c.handle(QJsonDocument(QJsonObject{{"ev", "request"}}).toJson(QJsonDocument::Compact));
+                c.handle(QJsonDocument(QJsonObject{{"ev", "text"}, {"kind", kind}, {"delta", text + QString::number(i)}}).toJson(QJsonDocument::Compact));
+            }
+        spin(200);
+        int seen = 0;
+        for (QLabel* l : w.findChildren<QLabel*>()) if (l->isVisible() && l->text().startsWith("The check passes now, so")) {
+            ++seen;
+            const int needs = l->fontMetrics().boundingRect(QRect(0, 0, l->width(), 100000), Qt::TextWordWrap, l->text()).height();
+            if (l->height() > needs + 12) { ++bad; printf("line %d: %d high, %d would do\n", __LINE__, l->height(), needs); break; }
+        }
+        OK(seen == 12);
+        for (QScrollArea* a : w.findChildren<QScrollArea*>()) if (a->isVisible() && a->widget()->findChildren<QLabel*>().size() >= 12) {      // and nothing empty under the last
+            int end = 0;
+            for (QLabel* l : a->widget()->findChildren<QLabel*>()) end = std::max(end, l->mapTo(a->widget(), QPoint(0, l->height())).y());
+            const int inside = a->widget()->height(), view = a->viewport()->height();
+            if (inside > std::max(view, end + 20)) { ++bad; printf("line %d: %d high, the words end at %d\n", __LINE__, inside, end); }
+        }
+        picture(w, "whole-messages");
     }
     printf(bad ? "%d wrong\n" : "all right\n", bad);
     return bad ? 1 : 0;

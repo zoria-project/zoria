@@ -28,6 +28,7 @@
 #include <functional>
 #include <optional>
 
+#include "changes.hpp"
 #include "gguf.hpp"
 
 namespace nox {
@@ -156,7 +157,7 @@ public:
 struct Message { QString role, text; QStringList attached; };        // user | assistant | reasoning | info | error
 struct Task { QString id, title, state; QStringList deps; };          // todo | doing | done | dropped; "goal" is the request
 struct Tool { QString id, name, state, task, summary; QJsonObject args; };   // running | waiting | done | error | denied
-struct Touched { QString path, last; QHash<QString, int> ops; int added = 0, removed = 0; bool changed() const { return ops.contains("edit") || ops.contains("write"); } };
+struct Touched { QString path, last; QHash<QString, int> ops; int added = 0, removed = 0; QDateTime seen; qint64 size = -1; bool changed() const { return added || removed || ops.contains("edit") || ops.contains("write"); } };
 struct Source { QString name; int tokens; };
 struct Attached { QString name, path, text; bool dir = false; };
 struct Approval { QString id, name, text; QJsonObject args, look; };          // look: the colours it would put on (kind, name, colors, moved)
@@ -198,6 +199,21 @@ public:
     QList<Task> tasks;
     QList<Tool> tools;
     QList<Touched> files;
+    QHash<QString, QString> before;                                   // the text each of them had when it was first touched
+    QString placeOf(const QString& p) const {                         // where a file of the tree is on the disk
+        if (p.startsWith("/zoria/") && !mount.isEmpty()) return mount + p.mid(6);
+        return p.startsWith('/') ? p : (workspace.isEmpty() ? expand(set.workspace) : workspace) + "/" + p;
+    }
+    void recount(Touched& f) {                                        // its lines in and out, whoever changed them: a command does it too
+        if (!before.contains(f.path)) return;
+        const QFileInfo i(placeOf(f.path));
+        if (i.lastModified() == f.seen && i.size() == f.size) return;
+        f.seen = i.lastModified(), f.size = i.size();
+        const Text now = textOf(i.filePath());
+        if (!now.trouble.isEmpty()) return;
+        f.added = f.removed = 0;
+        for (const Line& l : changesBetween(before.value(f.path), now.text)) f.added += l.kind == '+', f.removed += l.kind == '-';
+    }
     QList<Source> context;
     QList<Approval> approvals;
     QList<Question> asks;
@@ -286,7 +302,7 @@ public:
         clear();
     }
     void clear() {
-        messages.clear(), tasks.clear(), tools.clear(), files.clear(), context.clear(), approvals.clear(), asks.clear();
+        messages.clear(), tasks.clear(), tools.clear(), files.clear(), before.clear(), context.clear(), approvals.clear(), asks.clear();
         wrote = {}, totals = {}, contextUsed = 0, phase.clear(), rate = 0, lastError.clear(), requestEnded = false;
         cleared();
         changed();
@@ -649,15 +665,19 @@ public:
         } else if (ev == "tool") {
             const Tool t{text("id"), text("name"), text("state"), e.value("task").toVariant().toString(), text("summary"), e.value("args").toObject()};
             phase.clear();                                            // the model is still while a tool works
+            if (t.state != "running") for (Touched& f : files) recount(f);
             for (Tool& x : tools) if (x.id == t.id) { x = t; if (t.state != "running") phase = busy ? "read" : ""; changed(); return true; }
             tools << t;
             wrote.tools += double(QJsonDocument(t.args).toJson(QJsonDocument::Compact).size());
         } else if (ev == "file") {
             const QString p = text("path"), op = text("op").isEmpty() ? "read" : text("op");
             if (p.isEmpty()) return true;
-            Touched f{p, op, {}, 0, 0};
+            Touched f;
+            f.path = p;
+            if (!before.contains(p)) { if (e.contains("was")) before[p] = text("was").remove('\r'); else if (op == "read") if (const Text t = textOf(placeOf(p)); t.trouble.isEmpty()) before[p] = t.text; }
             for (int i = 0; i < files.size(); ++i) if (files[i].path == p) { f = files.takeAt(i); break; }
             ++f.ops[op], f.added += e.value("added").toInt(), f.removed += e.value("removed").toInt(), f.last = op;
+            recount(f);
             files << f;                                               // the last touched is the last of the list
         } else if (ev == "context") {
             context.removeIf([&](const Source& s) { return s.name == text("source"); });

@@ -45,7 +45,8 @@ public:
     Drawn(const Core& core, const Look& look) : c(core), k(look) {}
     double walk = 0;                                                  // how far the walk through the layers has come, in layers
     int scroll = 0;
-    QList<QPair<QRectF, QString>> tips;
+    QList<QPair<QRectF, QString>> tips, places;                       // places: the files of the tree that open, where they are drawn
+    QString under;                                                    // the one under the pointer
 
     // the few words beside a view's name
     QString aside(int w) const {
@@ -56,7 +57,7 @@ public:
         return c.computing() ? QString("layer %1 / %2").arg(int(walk) % layers() + 1).arg(layers()) : QString("still");
     }
     void paint(QPainter& p, const QRectF& r, int w, bool small) {
-        tips.clear();
+        tips.clear(), places.clear();
         p.setRenderHint(QPainter::Antialiasing);
         p.setFont(k.small);
         if (w == Tasks) tasks(p, r, small); else if (w == Files) files(p, r, small); else if (w == Flow) flow(p, r, small); else matrices(p, r, small);
@@ -196,9 +197,14 @@ private:
             QFont f = k.small;
             f.setUnderline(w.f && w.f == latest);
             const double b = QFontMetricsF(k.small).horizontalAdvance(w.branch);
+            if (!small && w.f && !w.dir) {                            // a click opens it: its text, and what changed in it
+                const QRectF row(r.left() - 4, y - 2, r.width() + 8, h);
+                places << qMakePair(row, w.f->path);
+                if (under == w.f->path) p.fillRect(row, k.alt);
+            }
             text(p, r.left(), y, b, w.branch, k.faint);
             p.setFont(f);
-            text(p, r.left() + b, y, std::max(10.0, r.width() - right - b), w.name, edited ? k.fg : w.dir ? k.half() : k.dim, Qt::AlignLeft, Qt::ElideMiddle);
+            text(p, r.left() + b, y, std::max(10.0, r.width() - right - b), w.name, edited || (!small && w.f && under == w.f->path) ? k.fg : w.dir ? k.half() : k.dim, Qt::AlignLeft, Qt::ElideMiddle);
             p.setFont(k.small);
             if (right > 0) text(p, r.right() - right, y, right, what, edited ? k.accent : k.half(), Qt::AlignRight);
         }
@@ -381,8 +387,14 @@ class Large : public QWidget {
 public:
     int which = Matrices;
     Drawn d;
+    std::function<void(const QString&)> opened = [](const QString&) {};
     Large(const Core& c, const Look& k) : d(c, k) { setMinimumSize(280, 200); setMouseTracking(true); }
 protected:
+    QString at(const QPointF& p) const { if (which == Files) for (const auto& f : d.places) if (f.first.contains(p)) return f.second; return {}; }
+    void point(const QString& to) { if (to == d.under) return; d.under = to; if (to.isEmpty()) unsetCursor(); else setCursor(Qt::PointingHandCursor); update(); }
+    void mouseMoveEvent(QMouseEvent* e) override { point(at(e->position())); }
+    void leaveEvent(QEvent*) override { point({}); }
+    void mouseReleaseEvent(QMouseEvent* e) override { if (const QString f = at(e->position()); e->button() == Qt::LeftButton && !f.isEmpty()) point({}), opened(f); }
     void paintEvent(QPaintEvent*) override { QPainter p(this); d.paint(p, QRectF(rect()).adjusted(0, 0, -1, -1), which, false); }
     void wheelEvent(QWheelEvent* e) override { if (which != Files) { e->ignore(); return; } d.scroll -= e->angleDelta().y() / 40; update(); }
     bool event(QEvent* e) override {

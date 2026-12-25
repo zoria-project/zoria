@@ -30,6 +30,7 @@ struct ToolResult {
     QString file;          // the path it touched (relative), for the tree of files
     QString op;            // read | ls | grep | edit | write
     int added = 0, removed = 0;
+    QString was;           // before an edit or a write: the text it had, for the view of its changes
     ToolResult(QString t = {}, bool o = true, QString f = {}, QString w = {}, int a = 0, int r = 0)
         : text(std::move(t)), ok(o), file(std::move(f)), op(std::move(w)), added(a), removed(r) {}
 };
@@ -427,7 +428,7 @@ public:
         ToolResult r;
         r.text = append && existed ? QString("appended %1 lines to %2").arg(n).arg(sb.rel(p))
                                    : QString("%1 %2 (%3 lines)").arg(existed ? "overwrote" : "created", sb.rel(p)).arg(n);
-        r.file = sb.rel(p), r.op = "write", r.added = n, r.removed = append ? 0 : (existed ? before.count('\n') + 1 : 0);
+        r.file = sb.rel(p), r.op = "write", r.added = n, r.removed = append ? 0 : (existed ? before.count('\n') + 1 : 0), r.was = before;
         return r;
     }
 
@@ -470,6 +471,7 @@ public:
         if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) return {"error: cannot write " + a.value("path").toString(), false};
         f.write(after.toUtf8());
         ToolResult r{QString("edited %1 (%2 replacement%3)").arg(sb.rel(p)).arg(count).arg(count == 1 ? "" : "s"), true, sb.rel(p), "edit", added, removed};
+        r.was = text;
         return r;
     }
 

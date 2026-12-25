@@ -24,7 +24,7 @@
 //
 // Events (stdout, "ev"): hello {model, n_ctx, workspace, server, ok, mode, write, exec, outside, grants} · state {busy} · text {kind, delta} ·
 //   task {id, title, state, deps} ("goal" is the request) · tool {id, name, args, state, task, summary} ·
-//   file {path, op, tool, added, removed} · context {source, tokens} · request {prompt_n, cache_n, predicted_n,
+//   file {path, op, tool, added, removed, was} · context {source, tokens} · request {prompt_n, cache_n, predicted_n,
 //   prompt_ms, predicted_ms} · approve {id, name, args, text} · ask {id, question, options} · action {id, action} ·
 //   info {text} · error {text} · done {} · shape {layers, width, mats, ...} (gguf.hpp; {} when the server does not tell) ·
 //   progress {phase: read | write, n, total, ms}: a few times a second, when the server measures as it goes
@@ -185,6 +185,7 @@ public:
 
     void reset() {
         messages = QJsonArray{QJsonObject{{"role", "system"}, {"content", systemPrompt()}}};
+        told.clear();
         tasks.clear();
         allowed.clear();
         systemSent = false;
@@ -237,6 +238,7 @@ public:
 
 private:
     QJsonArray messages;
+    QSet<QString> told;                                               // files whose text before the first change was said
     QSet<QString> allowed;
     std::atomic<bool> cancel{false};
     bool busy = false, systemSent = false;
@@ -489,7 +491,11 @@ private:
         const QString task = currentTask();
         out({{"id", id}, {"name", name}, {"args", args}, {"state", "running"}, {"task", task}}, "tool");
         auto finish = [&](ToolResult r, const char* state = nullptr) {
-            if (!r.file.isEmpty()) out({{"path", r.file}, {"op", r.op}, {"tool", id}, {"added", r.added}, {"removed", r.removed}}, "file");
+            if (!r.file.isEmpty()) {
+                QJsonObject f{{"path", r.file}, {"op", r.op}, {"tool", id}, {"added", r.added}, {"removed", r.removed}};
+                if ((r.op == "edit" || r.op == "write") && r.was.size() < 2'000'000 && !told.contains(r.file)) f["was"] = r.was, told.insert(r.file);      // the text before the first change, once
+                out(f, "file");
+            }
             out({{"id", id}, {"name", name}, {"args", args}, {"state", state ? state : (r.ok ? "done" : "error")}, {"task", task},
                  {"summary", r.text.section('\n', 0, 0).left(160)}}, "tool");
             context(r.op == "read" ? "file:" + r.file : "tool:" + name, r.text);
