@@ -45,6 +45,7 @@ def main():
             (media / d).mkdir(parents=True, exist_ok=True)
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=320x180", "-frames:v", "1",
                         str(media / "Pictures/test card.png")], check=False)
+        (work / "config").mkdir(exist_ok=True)                  # the shell makes it too, a moment later on a busy machine
         (work / "config/user-dirs.dirs").write_text(f'XDG_DOWNLOAD_DIR="{work}/dl"\n')
         (work / "dl").mkdir()
         (work / "config/dragnet").mkdir()                       # a TRAWL that fetches no filter lists: tests ask nobody outside
