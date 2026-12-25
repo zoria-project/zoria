@@ -493,7 +493,8 @@ PanelWindow {
                 readonly property var win: Compositor.nativeSession ? Windows.activeId : null
                 readonly property var entry: win && win.appId ? (DesktopEntries.byId(win.appId) || DesktopEntries.heuristicLookup(win.appId)) : null
                 textFormat: Text.PlainText
-                text: win && win.appId ? String(entry ? entry.name : win.appId) : ""
+                // a window of the shell's own (Settings, SCRIBE) has no entry under its id: its title is its name
+                text: win && win.appId ? String(entry ? entry.name : /quickshell$/.test(win.appId) ? win.title.replace(/\u200b$/, "") : win.appId) : ""
                 color: Theme.barInk
                 font.family: Theme.font; font.pixelSize: Theme.fontNormal; font.weight: Font.DemiBold
                 elide: Text.ElideRight

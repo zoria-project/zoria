@@ -34,6 +34,8 @@ PanelWindow {
     property int current: 0
     property string armed: ""                       // the choice waiting for its second press
     property date now: new Date()
+    // the hour alone: a bar whose clock also says the day (PORCELAIN) has the date in the line below here
+    readonly property string hour: Config.clockFormat.replace(/^[dMy .,\/-]+/, "").replace(/[ .,\/-]+[dMy][dMy .,\/-]*$/, "") || "HH:mm"
 
     function close() { armed = ""; Ui.session = false }
     function run(key) {
@@ -101,7 +103,7 @@ PanelWindow {
                 font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                 Layout.alignment: Qt.AlignHCenter
                 textFormat: Text.PlainText
-                text: Config.arcana ? "Draw a card" : Qt.formatDateTime(root.now, Config.clockFormat)
+                text: Config.arcana ? "Draw a card" : Qt.formatDateTime(root.now, root.hour)
                 color: Theme.fg
                 font.family: Theme.fontDisplay
                 font.pixelSize: Config.arcana ? 32 : 56
@@ -111,7 +113,7 @@ PanelWindow {
                 font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                 Layout.alignment: Qt.AlignHCenter
                 textFormat: Text.PlainText
-                text: (Config.arcana ? Qt.formatDateTime(root.now, Config.clockFormat) + "  ·  " : "") + Theme.say(Qt.formatDateTime(root.now, "dddd, d MMMM")) + (Avatar.name !== "" ? "  ·  " + Avatar.name : "")
+                text: (Config.arcana ? Qt.formatDateTime(root.now, root.hour) + "  ·  " : "") + Theme.say(Qt.formatDateTime(root.now, "dddd, d MMMM")) + (Avatar.name !== "" ? "  ·  " + Avatar.name : "")
                 color: Theme.fgDim
                 font.family: Theme.font
                 font.pixelSize: Theme.fontNormal
@@ -196,7 +198,7 @@ PanelWindow {
                             Layout.alignment: Qt.AlignHCenter
                             textFormat: Text.PlainText
                             text: tile.modelData.glyph
-                            color: tile.isArmed ? Theme.critical : tile.focused ? Theme.accent : Theme.fg
+                            color: tile.isArmed ? Theme.critical : tile.focused ? Theme.accentInk : Theme.fg
                             font.family: Theme.font
                             font.pixelSize: 40
                         }

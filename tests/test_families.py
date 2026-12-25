@@ -411,5 +411,29 @@ class Redline(unittest.TestCase):
         self.assertIn('add("dawnwatch-rooftop"', (ROOT / "tools/assets/scenes.hpp").read_text())
 
 
+class ReadsAsOne(unittest.TestCase):
+    """What the review of every preset (2026-12-25) put right."""
+    def test_the_faint_text_can_be_read(self):
+        for p in presets():
+            v = p["values"]
+            if p["name"] in ("GHOST", "ABYSSAL", "TUNGSTEN", "PORCELAIN", "LICHEN", "VERDIGRIS", "HALCYON", "KILN"):
+                for ground in ("theme.bg", "theme.bgAlt", "theme.surface"):
+                    self.assertGreaterEqual(contrast(v["theme.fgFaint"], v.get(ground, v["theme.bg"])), 3, p["name"] + " " + ground)
+                self.assertGreater(contrast(v["theme.fgDim"], v["theme.bg"]), contrast(v["theme.fgFaint"], v["theme.bg"]), p["name"])
+
+    def test_the_smooth_meters_wear_the_preset(self):
+        for f in ("components/AsciiBar.qml", "components/AsciiSlider.qml", "components/GlossMeter.qml"):
+            self.assertNotIn("#2ec46b", (ROOT / f).read_text(), f)
+        green = [p["name"] for p in presets() if p["values"].get("theme.meterFill") == "#2ec46b"]
+        self.assertEqual(green, ["CIRRUS"])
+
+    def test_the_session_screen_says_the_date_once(self):
+        s = (ROOT / "modules/osd/SessionScreen.qml").read_text()
+        self.assertNotIn("Qt.formatDateTime(root.now, Config.clockFormat)", s)
+
+    def test_a_thumbnail_never_borrows_the_running_presets_ground(self):
+        self.assertIn('key === "theme.surface" || key === "theme.panel" ? values["theme.bg"]', (ROOT / "modules/settings/PresetGallery.qml").read_text())
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -27,7 +27,9 @@ Column {
     readonly property int gap: 12
     function v(preset, key, fallback) {
         const values = preset && preset.values ? preset.values : {}
-        const x = values[key] !== undefined ? values[key] : Settings.defaults[key]
+        // a preset that names no surface or panel wears its own ground there (Theme.qml), never the running preset's
+        const own = key === "theme.surface" || key === "theme.panel" ? values["theme.bg"] : undefined
+        const x = values[key] !== undefined ? values[key] : own !== undefined ? own : Settings.defaults[key]
         return x === undefined || x === "" ? fallback : x
     }
     function indexOf(name) { return Settings.presets.findIndex(p => p.name === name) }
