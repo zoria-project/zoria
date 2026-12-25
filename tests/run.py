@@ -125,6 +125,7 @@ SESSION = [
     ("panels-config", ["tests/panels_config.py"], ["wayfire", "grim"], 300),
     ("hosted-app", ["tests/hosted_app.py"], ["wayfire", "grim"], 300),
     ("hosted-apps-more", ["tests/hosted_apps_more.py"], ["wayfire", "grim"], 400),
+    ("openrc-panel", ["tests/openrc_panel.py"], ["wayfire", "grim", "wtype"], 200),
     ("settings-app", ["tests/test_settings_app.py"], ["wayfire", "grim"], 400),
     ("desk-widgets", ["tests/test_desk_widgets.py"], ["wayfire", "grim"], 400),
     ("edit-grab", ["tests/edit_grab.py"], ["wayfire"], 200),
