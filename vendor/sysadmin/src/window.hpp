@@ -4,6 +4,7 @@
 #pragma once
 #include "desktop.hpp"
 #include "diag.hpp"
+#include "model.hpp"
 
 #include <csignal>
 #include <pwd.h>
@@ -29,6 +30,8 @@ public:
     Terminal *page, *log, *shell;                                   // page: views that are text
     Strip* strip;
     Desktop desktop;
+    ModelPanel* how;                                                // under the models: how the picked one starts
+    QScrollArea* shelf = new QScrollArea;
     Diag* diag;                                                     // the one view that is drawn, not listed
     Side* side;
     QLineEdit *filter = new QLineEdit, *answer = new QLineEdit;
@@ -45,6 +48,7 @@ public:
         setWindowTitle("SYSADMIN");
         setFocusPolicy(Qt::StrongFocus);
         ctx.user = qEnvironmentVariable("USER");
+        if (sys::openrc()) qputenv("PATH", qgetenv("PATH") + ":/usr/sbin:/sbin");      // rc-status and the like may lie there
         for (const char* t : {"podman", "docker", "virsh", "virt-viewer", "virt-manager", "incus", "smartctl", "btrfs", "snapper", "btrfs-assistant", "ufw", "nft", "nmcli", "pacman", "iostat", "partitionmanager", "gparted", "nox", "zoria-nox", "nvidia-smi", "systemctl", "journalctl"})
             if (!cats::findTool(t).isEmpty()) ctx.tools << t;
         const QStringList beside{QCoreApplication::applicationDirPath(), "/usr/lib/zoria"};       // ZORIA's own programs lie in one folder
@@ -58,17 +62,18 @@ public:
         refit.setSingleShot(true), refit.setInterval(150);             // the overview's frame is chosen by the room there is
         connect(&refit, &QTimer::timeout, this, [this] { fitFetch(); });
         ctx.reload = [this] { reload(true); };
-        ctx.set = [this](const QString& k, const QString& v) { ctx.opt[k] = v; table->picked.clear(); reload(false); act(); };
+        ctx.set = [this](const QString& k, const QString& v) { if (k == "llamaProgram") { useBuild(v); return; } ctx.opt[k] = v; table->picked.clear(); reload(false); act(); };
         ctx.note = [this](const QString& s) { note(s); };
         ctx.sleepLocked = [this] { return awake.state() != QProcess::NotRunning; };
         ctx.sleepLock = [this] {
-            if (ctx.sleepLocked()) awake.kill(), awake.waitForFinished(500); else awake.start("systemd-inhibit", {"--what=sleep:idle", "--who=SYSADMIN", "--why=sleep lock", "sleep", "infinity"}), awake.waitForStarted(1000);
+            if (ctx.sleepLocked()) awake.kill(), awake.waitForFinished(500); else awake.start(sys::inhibitor(), {"--what=sleep:idle", "--who=SYSADMIN", "--why=sleep lock", "sleep", "infinity"}), awake.waitForStarted(1000);
             reload(false), act();
         };
         ctx.tellNox = [this](const QJsonObject& o) { tellNox(o); };
         ctx.job = [this](const QString& dest) { return jobs.contains(dest) ? QString("downloading") : QString(); };
         ctx.download = [this](const QString& repo, const QString& file, double) { download(repo, file); };
-        ctx.setUp = [this](const QString& path, double size, bool start) { setUp(path, size, start); };
+        ctx.model = [this](const QString& what, const QString& path) { model(what, path); };
+        ctx.modelCan = [this](const QString& what, const QString& path) { return modelCan(what, path); };
         all = tables.all();
         nativeActions();
         build();
@@ -97,7 +102,7 @@ public:
     }
     ~Window() override {
         for (QProcess* p : {&awake, &follow, &smi, &card}) { p->disconnect(); if (p->state() != QProcess::NotRunning) p->kill(), p->waitForFinished(500); }
-        for (QProcess* p : std::as_const(jobs)) p->disconnect();
+        for (QProcess* p : findChildren<QProcess*>()) { p->disconnect(); if (p->state() != QProcess::NotRunning) p->kill(), p->waitForFinished(500); }      // an answer on its way has nobody to go to
     }
 
     const cats::View& view() const { const cats::Cat& c = all[cat]; return c.views[std::clamp(viewOf.value(c.key), 0, int(c.views.size()) - 1)]; }
@@ -130,7 +135,7 @@ public:
         table->picked.clear(), table->last = 0, table->lines.clear(), table->scrollBack();
         every->setText(v.native == "atlogin" ? "" : !v.native.isEmpty() ? QString(v.native == "diag" ? "every second" : "refreshed every 3 s") : v.autoRefresh ? QString("refreshed every %1 s").arg(v.autoRefresh / 1000) : v.rootQuery ? "read when you ask" : "^R reads it again");
         if (v.key != "overview") page->setLetters(normal);
-        page->setVisible(v.text), diag->setVisible(v.key == "diag"), table->setVisible(listed(v)), bar1->setVisible(listed(v));
+        page->setVisible(v.text), diag->setVisible(v.key == "diag"), table->setVisible(listed(v)), shelf->setVisible(false), bar1->setVisible(listed(v));
         side->current = cat, side->update();
         crumb->setText("//   " + all[cat].label + (all[cat].views.size() > 1 ? " / " + v.label : ""));
         tabs->clear();
@@ -146,6 +151,7 @@ public:
         if (isVisible() && !inTerminal()) focusMain();
         if (v.native == "tasks" && !snap.tasks.isEmpty()) lay();
         if (v.key == "diag") askCard();
+        if (v.key == "aimodels") askCards();
         reload(false);
         act();
     }
@@ -159,6 +165,7 @@ public:
     void reload(bool byHand) {
         const cats::View& v = view();
         again.stop();
+        if (v.key == "aimodels") { if (byHand) askCards(); askService(); }
         if (!there(v)) { hint = "not here: it needs " + v.needs.join(" or "); lay(); return; }
         if (!v.native.isEmpty()) { if (byHand) sample(); lay(); return; }
         if (v.rootQuery && !byHand) { hint = rootRead ? hint : v.hint; lay(); return; }
@@ -237,7 +244,11 @@ public:
     }
 
     // ---------------------------------------------------------------- the LOG: one shell that is given one command after another
-    static QString forLog(QString cmd) { static const QRegularExpression pk("(^|[;&|(]\\s*|\\s)pkexec\\s+"); return cmd.replace('\n', ' ').replace(pk, "\\1sudo "); }      // here a password can be typed
+    static QString forLog(QString cmd) {
+        static const QRegularExpression pk("(^|[;&|(]\\s*|\\s)(?:pkexec|sudo)\\s+");
+        static const bool doas = QStandardPaths::findExecutable("sudo").isEmpty() && !QStandardPaths::findExecutable("doas").isEmpty();
+        return cmd.replace('\n', ' ').replace(pk, doas ? "\\1doas " : "\\1sudo ");
+    }      // here a password can be typed
     void runInLog(const QString& cmd, std::function<void(int)> after = {}) {
         const QString line = forLog(cmd);
         said << line;
@@ -337,6 +348,7 @@ public:
         table->put(l);
         if (!wanted.isEmpty() && !loading) for (int i = 0; i < l.size(); ++i) if (l[i].d.value("unit") == wanted) { wanted.clear(); table->pick(i, false); break; }
         if (was != table->picked) unask();
+        showHow();
         tell();
         act();
     }
@@ -349,6 +361,7 @@ public:
         else if (l && l->d.value("kind") == "proc") { if (const auto p = snap.procs.constFind(l->d["pid"].toInt()); p != snap.procs.cend()) right = "running for " + span(age(p->start)) + "  ·  " + userName(p->uid), say = p->args.isEmpty() ? "[" + p->comm + "]" : p->args; }
         else if (l && v.native == "hour") say = "In the last hour it worked the processor for " + l->cells.value(1) + ". The desktop is watched for " + span((QDateTime::currentSecsSinceEpoch() / 60 - hour.since + 1) * 60) + " so far.";
         else if (l && v.native == "atlogin") say = l->d["fixed"] == "1" ? "Your compositor starts it itself: it is changed in " + l->d["file"] + "." : l->d["on"] == "1" ? "It starts with your session. Turned off, it still opens from the menu." : "It does not start by itself.";
+        else if (l && v.key == "aimodels" && !how->model.isEmpty()) say = how->status();
         else if (l && table->cols.size()) say = l->cells.last();
         else if (v.native == "tasks") say = "Pick a program with the arrows or the mouse.";
         meta->setText(right);
@@ -417,12 +430,12 @@ protected:
         page = new Terminal(this), log = new Terminal(this), shell = new Terminal(this);
         page->setFocusPolicy(Qt::NoFocus);
         page->fitted = [this] { refit.start(); };
-        strip = new Strip(meter), diag = new Diag(meter), side = new Side(meter);
+        how = new ModelPanel, strip = new Strip(meter), diag = new Diag(meter), side = new Side(meter);
         for (const cats::Cat& c : std::as_const(all)) side->names << c.label;
         side->onCat = [this](int i) { if (i == cat) reload(false); else select(i); focusMain(); };
         side->onBroken = [this](const Broken& b) { ctx.opt["scope"] = b.user ? "user" : "system"; const QString type = b.unit.section('.', -1); if (!goTo(type)) goTo("service"); wanted = b.unit; };
         side->onPort = [this](const vitals::Port& p) { goTo("sockets"); filter->setText(":" + QString::number(p.port) + " "); focusMain(); };
-        side->onNews = [this](const News& n) { runInLog("journalctl -b -t " + q(n.who) + " -n 30 --no-pager"); };
+        side->onNews = [this](const News& n) { runInLog(sys::systemd() ? "journalctl -b -t " + q(n.who) + " -n 30 --no-pager" : sys::readLog() + " " + q(sys::logFile()) + " | grep -F -- " + q(n.who) + " | tail -n 30"); };
         auto row = [](QLayout* l, int gap) { l->setContentsMargins(0, 0, 0, 0); l->setSpacing(px(gap)); return l; };
         auto* top = new QHBoxLayout;
         row(top, 5);
@@ -449,7 +462,14 @@ protected:
         b->addWidget(filter, 1), b->addWidget(findBtn), b->addWidget(count);
         connect(findBtn, &Btn::clicked, this, [this] { filter->setFocus(); filter->selectAll(); });
         connect(filter, &QLineEdit::textChanged, this, [this] { lay(); });
-        m->addWidget(bar1), m->addWidget(table, 1), m->addWidget(page, 1), m->addWidget(diag, 1), diag->hide();
+        m->addWidget(bar1), m->addWidget(table, 1), m->addWidget(shelf, 6), m->addWidget(page, 1), m->addWidget(diag, 1), diag->hide();
+        shelf->setWidget(how), shelf->setWidgetResizable(true), shelf->setFrameShape(QFrame::NoFrame), shelf->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff), shelf->setFocusPolicy(Qt::NoFocus), shelf->hide();
+        how->onChange = [this] { if (!how->model.isEmpty()) edits[how->model] = how->c; showHow(); tell(); act(); };
+        how->onLeave = [this] { table->setFocus(); };
+        how->onRow = [this](int y, int h) { shelf->ensureVisible(0, y + h / 2, 0, h / 2 + px(6)); };
+        how->onSetup = [this](const QString& backend) { for (const llama::Part& p : llama::parts()) if (backend == p.backend) wanted = p.package; goTo("aisetup"); };
+        how->onLogin = [this](bool on) { model(on ? "enable" : "disable", how->model); };
+        table->onRight = [this] { if (view().key != "aimodels" || how->model.isEmpty()) return false; how->setFocus(); return true; };
         auto* x = new QVBoxLayout(box);
         x->setContentsMargins(px(10), px(6), px(10), px(6)), x->setSpacing(px(6));
         auto* say = new QHBoxLayout;
@@ -494,7 +514,7 @@ protected:
         auto* main = new QVBoxLayout(this);
         main->setContentsMargins(px(13), px(10), px(13), px(8)), main->setSpacing(px(7));
         main->addLayout(top), main->addWidget(strip), main->addLayout(body, 1), main->addWidget(foot);
-        table->onPick = [this] { unask(); tell(); act(); };
+        table->onPick = [this] { unask(); showHow(); tell(); act(); };
         table->onSort = [this] { lay(); };
         table->onOpen = [this](const QString& id, bool o) { QSet<QString>& s = view().native == "tree" ? shut : open; if (o != (view().native == "tree")) s << id; else s.remove(id); lay(); };
         table->onEnter = [this] { for (int i = 0; i < does.size(); ++i) if (does[i].row && does[i].a.ro && does[i].b->isEnabled()) return press(i); };       // Enter only looks, it never changes a thing
@@ -522,6 +542,8 @@ protected:
         every->setFixedHeight(px(23)), global->setFixedHeight(px(23));      // in line with the buttons beside them
         for (QLabel* l : {crumb, count, picked, meta, words, help, face1, question, every}) l->setTextFormat(Qt::PlainText);
         foot->setFixedHeight(px(24));
+        how->restyle(), fitShelf();
+        { QPalette clear = shelf->palette(); clear.setColor(QPalette::Window, ink.bg); shelf->setPalette(clear), shelf->viewport()->setPalette(clear); }
         foot->say = {{"Alt+P", "panel / shell"}, {"1-9", "section"}, {"Tab", "view"}, {"↑↓", "select"}, {"→", "open a group"}, {"F1-F12", "action"}, {"Alt+1-9", "global"}, {"Alt+L", "log"}, {"Alt+S", "shell"}, {"^F", "filter"}, {"^R", "refresh"}, {"ESC", "close"}};
         side->setFixedWidth(px(262));
         QFont f(ink.mono);
@@ -708,7 +730,17 @@ protected:
         p->start("sh", {"-c", cmd});
     }
     void lookBroken() {
-        if (!ctx.has("systemctl")) return;
+        if (sys::openrc()) {                                        // it does not say since when
+            aside("rc-status --crashed 2>/dev/null; echo '#'; rc-status --user --crashed 2>/dev/null", [this](const QString& out) {
+                QList<Broken> l;
+                bool user = false;
+                for (const QString& x : cats::linesOf(out)) if (x == "#") user = true; else if (!x.trimmed().isEmpty() && !x.contains('*')) l << Broken{x.trimmed(), user, 0};
+                side->broken = l, side->looked = true;
+                sayLive();
+            });
+            return;
+        }
+        if (!sys::systemd() || !ctx.has("systemctl")) return;
         aside("for s in --system --user; do echo \"#$s\"; u=$(systemctl $s list-units --failed --no-legend --plain --no-pager 2>/dev/null | awk '{print $1}'); [ -z \"$u\" ] || systemctl $s show --timestamp=unix -p Id -p InactiveEnterTimestamp $u 2>/dev/null; done", [this](const QString& out) {
             QList<Broken> l;
             bool user = false;
@@ -727,8 +759,19 @@ protected:
         aside("d=${CHECKUPDATES_DB:-${TMPDIR:-/tmp}/checkup-db-$(id -u)}; [ -d \"$d/sync\" ] || d=/tmp/checkup-db-$(id -u); [ -d \"$d/sync\" ] || { echo none; exit; }; pacman -Qu --dbpath \"$d\" 2>/dev/null | grep -vc ignored", [this](const QString& out) { bool ok = false; const int n = out.trimmed().toInt(&ok); if (ok) updates = n, sayLive(); });
     }
     void listen() {                                                 // the journal as it is written
-        if (!ctx.has("journalctl") || follow.state() != QProcess::NotRunning) return;
+        if (follow.state() != QProcess::NotRunning) return;
         side->journal.clear();
+        if (!sys::systemd()) {
+            if (sys::logFile().isEmpty() || !sys::logReadable()) return;
+            connect(&follow, &QProcess::readyReadStandardOutput, this, [this] {
+                while (follow.canReadLine()) if (const sys::LogLine x = sys::logLine(plain(QString::fromUtf8(follow.readLine())).trimmed()); x.good) { side->journal << News{x.time, x.who, x.text.simplified().left(300), sys::logWeight(x.text)}; if (side->journal.size() > 60) side->journal.removeFirst(); }
+                side->update();
+            });
+            follow.start("tail", {"-n", "40", "-F", sys::logFile()});
+            follow.closeWriteChannel();
+            return;
+        }
+        if (!ctx.has("journalctl")) return;
         connect(&follow, &QProcess::readyReadStandardOutput, this, [this] {
             while (follow.canReadLine()) {
                 const QJsonObject o = QJsonDocument::fromJson(follow.readLine()).object();
@@ -1040,11 +1083,11 @@ protected:
     void closeTask(const Data& d) {
         const procs::Task* t = task(d["key"]);
         if (!t || t->guarded) return;
-        if (!t->mine) { if (!t->unit.isEmpty()) runInLog("pkexec systemctl stop " + q(t->unit)); return; }
+        if (!t->mine) { if (!t->unit.isEmpty()) runInLog(sys::openrc() ? "pkexec rc-service " + q(QString(t->unit).remove(".service")) + " stop" : "pkexec systemctl stop " + q(t->unit)); return; }
         int asked_ = 0;
         for (const auto& w : t->windows) asked_ += procs::closeWindow(w);
         if (asked_) { note(QString("asked %1 window%2 of %3 to close").arg(asked_).arg(asked_ == 1 ? "" : "s").arg(t->name)); QTimer::singleShot(900, this, [this] { sample(); lay(); }); return; }
-        if (!t->unit.isEmpty() && !t->unit.startsWith("app-")) { runInLog("systemctl --user stop " + q(t->unit)); return; }
+        if (!t->unit.isEmpty() && !t->unit.startsWith("app-")) { runInLog(sys::openrc() ? "rc-service --user " + q(QString(t->unit).remove(".service")) + " stop" : "systemctl --user stop " + q(t->unit)); return; }
         signal(tops(*t), SIGTERM);
     }
     void nativeActions() {
@@ -1063,6 +1106,7 @@ protected:
         const Action conns = ro(cats::act("CONNECTIONS", [this](const Data& d, const QString&) { return "ss -tunp 2>/dev/null | grep -E 'pid=(" + pids(d, "|") + "),' || echo 'no open connection'"; }));
         const Action itsLog = ro(cats::act("ITS LOG", [this, pick](const Data& d, const QString&) {
             const QString unit = d["unit"];
+            if (!sys::systemd()) return sys::logFile().isEmpty() ? QString("echo 'no system log file here'") : sys::readLog() + " " + q(sys::logFile()) + " | grep -F -- " + q(snap.procs.value(pick(d)).comm.left(15)) + " | tail -n 60";
             if (unit.endsWith(".service") && !unit.startsWith("app-")) return QString("journalctl") + (d["mine"].isEmpty() ? "" : " --user") + " -u " + q(unit) + " -n 60 --no-pager";
             return "journalctl -b --no-pager -n 60 _COMM=" + q(snap.procs.value(pick(d)).comm.left(15));
         }));
@@ -1176,17 +1220,91 @@ protected:
         note("downloading " + name + " into " + QString(dir).replace(QDir::homePath(), "~"));
         goTo("aimodels");
     }
-    // llama-server's options for this machine: the whole model on the graphics card when it fits beside its context, else as many layers as there is room for, else the processor.
-    void setUp(const QString& path, double size, bool start) {
-        aside("nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits 2>/dev/null | sort -n | tail -1", [this, path, size, start](const QString& out) {
-            const double free = out.trimmed().toDouble(), mb = size / 1048576 * 1.08, room = free - 1536;
-            const int ngl = free <= 0 ? -1 : room >= mb ? 99 : std::max(0, int(33 * room / mb)), context = free > 0 && room < mb + 2048 ? 8192 : 16384;
-            const QString args = QString("--jinja -c %1").arg(context) + (ngl >= 0 ? QString(" -ngl %1").arg(ngl) : QString());
-            note(path.section('/', -1) + ": " + args + (ngl < 0 ? ", no graphics memory to count on" : ngl == 99 ? ", the whole model fits on the graphics card" : ngl ? QString(", about %1 of its layers fit on the graphics card").arg(ngl) : QString(", the graphics card has no room: the processor")));
-            QJsonObject o{{"set", QJsonObject{{"serverArgs", args}, {"modelFile", path}}}};
-            if (start) o["start"] = path;
-            tellNox(o);
+public:
+    // ---- how the picked model starts. What is set is the service's (llama.hpp), so every program that speaks to its
+    // address gets it; NOX is only told where that is.
+    llama::Now service;
+    QList<llama::Card> cards;                                       // with what our own service holds counted as free: it gives that back
+    QHash<QString, llama::Choice> edits;                            // set and not kept, by the file
+    QHash<QString, llama::Need> needs;
+    bool cardsAsked = false;
+
+    llama::Init init() const { return llama::init(); }
+    QMap<QString, QString> written() const { return llama::readVars(llama::readAll(llama::envPath())); }
+    bool serves(const QString& path) const { return service.runs() && written().value("LLAMA_ARG_MODEL") == path; }
+    const llama::Need& needOf(const QString& path) { auto it = needs.find(path); if (it == needs.end()) it = needs.insert(path, llama::need(path)); return *it; }
+    llama::Choice choiceFor(const QString& path) {
+        llama::Choice c;
+        if (edits.contains(path)) return edits[path];
+        if (llama::keptFor(path, c)) return c;
+        if (written().value("LLAMA_ARG_MODEL") == path) return llama::choiceOf(written(), llama::idleWritten(init()));
+        return llama::proposal(needOf(path), cards);
+    }
+    void askService() { aside(llama::asking(init()), [this](const QString& s) { const llama::Now n = llama::now(s); const bool other = n.state != service.state || n.pid != service.pid || n.atLogin != service.atLogin; service = n; if (other && view().key == "aimodels") showHow(), tell(), act(); }); }
+    void askCards() {                                               // asking wakes a sleeping card, so only when the view opens, by hand, and when the service changed
+        const QString program = llama::program();
+        if (program.isEmpty()) { cards.clear(), cardsAsked = true, showHow(); return; }
+        aside(q(program) + " --list-devices 2>&1; echo '#HELD'; " + llama::asksHeld() + "; echo '#NOW'; " + llama::asking(init()), [this](const QString& s) {
+            service = llama::now(s.section("#NOW\n", 1));
+            cards = llama::cards(s.section("#HELD", 0, 0));
+            const double nv = llama::heldNvidia(s.section("#HELD\n", 1).section("#NOW", 0, 0), service.pid), drm = service.pid > 0 ? llama::heldDrm(service.pid) : 0;
+            for (llama::Card& d : cards) d.free = std::min(d.total, d.free + (d.nvidia ? nv : drm));
+            cardsAsked = true, showHow(), tell(), act();
         });
+    }
+    void fitShelf() { shelf->setMaximumHeight(how->height()), shelf->setMinimumHeight(std::min(how->height(), px(80))); }
+    int freePort(int from) const { const auto open_ = vitals::ports(snap); for (int p = from; p < from + 100; ++p) if (std::none_of(open_.begin(), open_.end(), [p](const vitals::Port& x) { return x.port == p; })) return p; return from; }
+    QString taken(int port) const {                                 // who else holds the address
+        for (const vitals::Port& p : vitals::ports(snap)) if (p.port == port && p.proto.startsWith("tcp") && (service.pid <= 0 || p.pid != service.pid)) return p.who.isEmpty() ? QString("another program") : p.who + (p.pid > 0 ? QString(" (%1)").arg(p.pid) : QString());
+        return {};
+    }
+    void showHow() {
+        const Line* l = view().key == "aimodels" ? table->now() : nullptr;
+        const QString path = l && l->d["partial"].isEmpty() ? l->d["path"] : QString();
+        if (path.isEmpty()) { how->model.clear(), shelf->hide(); return; }
+        how->model = path, how->program = llama::program(), how->need = needOf(path), how->cards = cards, how->asked = cardsAsked, how->now = service, how->served = serves(path);
+        how->was = llama::choiceOf(written(), llama::idleWritten(init()));
+        const llama::Choice c = choiceFor(path);
+        const QString who = taken(c.port);
+        how->warn = how->program.isEmpty() ? "No llama-server is here yet: LLAMA SETUP installs one." : !who.isEmpty() ? QString("Port %1 is held by %2. Stop it in AI SERVERS, or take another: %3 is free.").arg(c.port).arg(who).arg(freePort(c.port + 1)) : QString();
+        how->show(c), fitShelf(), shelf->show();
+    }
+    bool modelCan(const QString& what, const QString& path) {
+        const bool on = serves(path);
+        if (what == "start") return !on && !llama::program().isEmpty();
+        if (what == "restart") return on;
+        if (what == "stop") return service.runs();
+        if (what == "partial" || what == "whole") { const Line* l = table->now(); return (l && !l->d["partial"].isEmpty()) == (what == "partial"); }
+        if (what == "back") return edits.contains(path);
+        return true;
+    }
+    bool writeModel(const QString& path) {                          // the service's files; what somebody wrote there by hand is kept beside them once
+        if (how->model != path || how->program.isEmpty()) return false;
+        const QString env = llama::envPath(), was = llama::readAll(env);
+        if (!was.isEmpty() && !was.contains("SYSADMIN") && !QFileInfo::exists(env + ".before")) QFile::copy(env, env + ".before");
+        const QString wrong = llama::write(init(), how->program, path, how->c, llama::vars(path, how->c, how->need, how->chosen()));
+        if (!wrong.isEmpty()) note(wrong);
+        return wrong.isEmpty();
+    }
+    void model(const QString& what, const QString& path) {
+        auto then = [this](int) { askCards(); if (view().key == "aimodels") reload(false); };
+        if (what == "keep") { llama::keep(path, how->c); edits.remove(path); note(QFileInfo(path).completeBaseName() + " starts like this from now on"); showHow(), act(); return; }
+        if (what == "back") { edits.remove(path), showHow(), act(); return; }
+        if (what == "stop") { runInLog(llama::stopCommand(init()), then); return; }
+        if (what == "disable") { runInLog(llama::atLoginCommand(init(), false), then); return; }
+        if (what == "start" || what == "restart") if (const QString who = taken(how->c.port); !who.isEmpty()) { note(QString("not started: port %1 is held by %2").arg(how->c.port).arg(who)); return; }
+        if (!writeModel(path)) return;
+        note("written to " + llama::envPath().replace(QDir::homePath(), "~"));
+        if (what == "enable") { runInLog(llama::atLoginCommand(init(), true), then); return; }
+        runInLog(llama::startCommand(init(), how->program, how->c), then);
+        if (!ctx.nox.isEmpty()) tellNox({{"set", QJsonObject{{"server", "http://127.0.0.1:" + QString::number(how->c.port)}, {"serverArgs", how->args()}, {"modelFile", path}}}});
+    }
+    void useBuild(QString path) {
+        if (path.startsWith("~/")) path = QDir::homePath() + path.mid(1);
+        if (!path.isEmpty() && (!QFileInfo(path).isFile() || !QFileInfo(path).isExecutable())) { note(path + " is not a program that can be run"); return; }
+        llama::kept().setValue("program", path.isEmpty() ? path : QFileInfo(path).absoluteFilePath()), llama::kept().sync();
+        note(path.isEmpty() ? QString("the system's llama-server is used") : path + " is used from the next start");
+        cards.clear(), cardsAsked = false, reload(false), act();
     }
 };
 

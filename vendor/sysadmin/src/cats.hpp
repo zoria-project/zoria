@@ -2,6 +2,7 @@
 // into rows, and the commands offered for a row or for the whole view. The commands are plain shell, shown before and
 // while they run. `pkexec` in one becomes `sudo` where there is a terminal to type the password into.
 #pragma once
+#include "llama.hpp"
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
@@ -59,7 +60,8 @@ struct Ctx {                                                          // what th
     std::function<bool()> sleepLocked;
     std::function<void(const QString&, const QString&, double)> download;     // repository, file, size
     std::function<QString(const QString&)> job;                       // what a download into this file is doing
-    std::function<void(const QString&, double, bool)> setUp;
+    std::function<void(const QString&, const QString&)> model;        // the server of the models: what to do, with which file
+    std::function<bool(const QString&, const QString&)> modelCan;
     bool has(const QString& t) const { return tools.contains(t); }
 };
 
@@ -184,13 +186,14 @@ private:
             return QString("command -v fastfetch >/dev/null || { uname -a; uptime; echo; echo 'fastfetch would say more: it is not installed'; exit 0; }; export F=%1; "
                            "\"${SHELL:-/bin/sh}\" -c 'command fastfetch --pipe false%2; true' 2>/dev/null").arg(q(use.file), use.options);
         };
-        v.global = {one("FAILED UNITS", "systemctl --failed --no-pager; systemctl --user --failed --no-pager"), one("UPTIME", "uptime"), one("WHO", "who"),
-                    iff([] { return qEnvironmentVariable("XDG_CURRENT_DESKTOP").contains("KDE"); }, sure(one("RESTART PLASMASHELL", "systemctl --user restart plasma-plasmashell.service")))};
+        v.global = {sys::systemd() ? one("FAILED UNITS", "systemctl --failed --no-pager; systemctl --user --failed --no-pager") : one("CRASHED SERVICES", "rc-status --crashed; rc-status --user --crashed; true"), one("UPTIME", "uptime"), one("WHO", "who"),
+                    iff([] { return qEnvironmentVariable("XDG_CURRENT_DESKTOP").contains("KDE"); }, sure(one("RESTART PLASMASHELL", sys::on("systemctl --user restart plasma-plasmashell.service", "kquitapp6 plasmashell; setsid -f plasmashell >/dev/null 2>&1"))))};
         return {"overview", "OVERVIEW", {v}};
     }
 
     // ---------------------------------------------------------------- SYSTEM
     QList<View> units() {
+        if (sys::openrc()) return rcUnits();
         auto unit = [this](const QString& l, const QString& verb, bool) { return act(l, [this, verb](D r, V) { return ctl(verb + " " + q(r["unit"])); }); };
         auto show = [this](const QString& l, const QString& before, const QString& after) { return ro(act(l, [this, before, after](D r, V) { return before + scope() + " " + after.arg(q(r["unit"])); })); };
         const QList<Action> forUnit{unit("START", "start", 0), sure(unit("STOP", "stop", 0)), unit("RESTART", "restart", 0), unit("ENABLE", "enable", 0), sure(unit("DISABLE", "disable", 0)),
@@ -250,18 +253,74 @@ private:
         return {kind("service", "SERVICES"), kind("socket", "SOCKETS"), t, kind("target", "TARGETS"), kind("mount", "MOUNTS"), kind("automount", "AUTOMOUNTS"), kind("swap", "SWAP"), kind("path", "PATHS"),
                 kind("slice", "SLICES"), kind("scope", "SCOPES"), kind("device", "DEVICES")};
     }
+    // the same with OpenRC: its services with their runlevels, and what cron starts (OpenRC has no timers of its own)
+    QList<View> rcUnits() {
+        auto forUser = [this] { return c.opt["scope"] == "user"; };
+        auto rc = [forUser](const QString& tool, const QString& args) { return (forUser() ? tool + " --user " : "pkexec " + tool + " ") + args; };
+        auto look = [forUser](const QString& tool, const QString& args) { return tool + (forUser() ? " --user " : " ") + args; };
+        auto unit = [rc](const QString& l, const QString& verb) { return act(l, [rc, verb](D r, V) { return rc("rc-service", q(r["unit"]) + " " + verb); }); };
+        View v;
+        v.key = "service", v.label = "SERVICES", v.nameCol = 2, v.empty = "no services";
+        v.columns = {{"STATE", 10}, {"RUNLEVEL", 18}, {"SERVICE", 28}, {"DESCRIPTION", 0}};
+        v.query = [look, forUser] {
+            const QString in = forUser() ? "/etc/user/init.d/* \"${XDG_CONFIG_HOME:-$HOME/.config}\"/rc/init.d/*" : "/etc/init.d/* /usr/local/etc/init.d/*";
+            return look("rc-status", "--format ini --all") + " 2>/dev/null; echo '#LEVELS'; " + look("rc-update", "show") + " 2>/dev/null; echo '#ALL'; " + look("rc-service", "--list") + " 2>/dev/null; echo '#WHAT'; grep -m1 -H '^description=' " + in + " 2>/dev/null; true";
+        };
+        v.parse = [](const QString& out) {
+            struct S { QString state = "stopped", levels, what; };
+            QMap<QString, S> at;
+            const QStringList part = QString("\n" + out).split(QRegularExpression("\n#(?:LEVELS|ALL|WHAT)(?=\n|$)"));
+            static const QRegularExpression ini("^(\\S+)\\s*=\\s*([a-z]+)");
+            for (const QString& l : linesOf(part.value(0))) if (const auto m = ini.match(l); m.hasMatch()) at[m.captured(1)].state = m.captured(2);
+            for (const QString& l : linesOf(part.value(1))) if (l.contains('|')) at[l.section('|', 0, 0).trimmed()].levels = l.section('|', 1).simplified();
+            for (const QString& l : linesOf(part.value(2))) if (const QString n = l.trimmed(); !n.isEmpty() && !n.contains(' ') && !n.endsWith(".sh")) at[n];
+            for (const QString& l : linesOf(part.value(3))) { const QString n = l.section(':', 0, 0).section('/', -1); if (at.contains(n)) at[n].what = l.section('=', 1).remove('"').remove('\'').trimmed(); }
+            auto rank = [](const S& s) { return s.state == "crashed" || s.state == "failed" ? 0 : s.state == "stopped" ? 2 : 1; };
+            QList<Row> rows;
+            for (int k = 0; k < 3; ++k) for (auto i = at.cbegin(); i != at.cend(); ++i) if (rank(*i) == k) rows << Row{{i->state, i->levels.isEmpty() ? "-" : i->levels, i.key(), i->what}, {{"unit", i.key()}, {"active", i->state}}, !k};
+            return rows;
+        };
+        const QString own_ = "for d in /etc/user \"${XDG_CONFIG_HOME:-$HOME/.config}/rc\"; do ";
+        auto file = [forUser, own_](const QString& dir, const QString& name) { return forUser() ? own_ + "cat \"$d\"/" + dir + "/" + q(name) + " 2>/dev/null; done; true" : "cat /etc/" + dir + "/" + q(name); };
+        v.row = {unit("START", "start"), sure(unit("STOP", "stop")), unit("RESTART", "restart"),
+                 act("ENABLE", [rc, forUser](D r, V) { return (forUser() ? sys::ownRunlevel() : QString()) + rc("rc-update", "add " + q(r["unit"]) + " default"); }), sure(act("DISABLE", [rc](D r, V) { return rc("rc-update", "--all del " + q(r["unit"])); })),
+                 ro(act("STATUS", [look](D r, V) { return look("rc-service", q(r["unit"]) + " status"); })),
+                 ro(act("LOGS", [](D r, V) { return sys::logFile().isEmpty() ? QString("echo 'no system log file here: no logger is installed'") : sys::readLog() + " " + q(sys::logFile()) + " | grep -F -- " + q(r["unit"]) + " | tail -n 60"; })),
+                 ro(act("SCRIPT", [file](D r, V) { return file("init.d", r["unit"]); })), ro(act("CONF.D", [file](D r, V) { return file("conf.d", r["unit"]); })),
+                 ro(act("DEPENDENCIES", [look](D r, V) { return "for k in ineed iuse iwant needsme; do printf '%s: ' $k; " + look("rc-service", q(r["unit"])) + " $k; echo; done"; })), bad(unit("ZAP", "zap")),
+                 tty(act("EDIT CONF.D", [forUser](D r, V) { return forUser() ? "mkdir -p ~/.config/rc/conf.d; ${EDITOR:-nano} ~/.config/rc/conf.d/" + q(r["unit"]) : "sudo ${EDITOR:-nano} /etc/conf.d/" + q(r["unit"]); }))};
+        const QList<Action> scope_{choice("SYSTEM", "scope", "system"), choice("USER", "scope", "user")};
+        v.global = scope_ + QList<Action>{act("CRASHED", [look](D, V) { return look("rc-status", "--crashed || echo 'none crashed'"); }), act("BY RUNLEVEL", [look](D, V) { return look("rc-status", "--all"); }),
+                                          act("RUNLEVELS", [look](D, V) { return look("rc-status", "--list") + "; printf 'now: '; " + look("rc-status", "--runlevel"); }), sure(act("START ALL THAT IS DUE", [rc](D, V) { return rc("openrc", ""); }))};
+        View t;
+        t.key = "timers", t.label = "CRON", t.nameCol = 2, t.empty = "cron starts nothing here", t.columns = {{"WHEN", 20}, {"WHOSE", 14}, {"COMMAND", 0}};
+        t.query = [] {
+            return QString("crontab -l 2>/dev/null | sed 's/^/yours|/'; for f in /etc/crontab /etc/cron.d/*; do [ -r \"$f\" ] && sed \"s|^|${f##*/}\\||\" \"$f\"; done; for d in hourly daily weekly monthly; do for f in /etc/cron.$d/*; do [ -f \"$f\" ] && echo \"system|@$d $f\"; done; done; true");
+        };
+        t.parse = [](const QString& out) {
+            QList<Row> r;
+            static const QRegularExpression line("^(@\\w+|(?:[\\d*/,a-zA-Z-]+\\s+){5})\\s*(\\S.*)$");
+            for (const QString& l : linesOf(out)) if (const auto m = line.match(l.section('|', 1).trimmed()); m.hasMatch()) r << Row{{m.captured(1).simplified(), l.section('|', 0, 0), m.captured(2)}, {{"command", m.captured(2)}}};
+            return r;
+        };
+        t.row = {sure(act("RUN NOW", [](D r, V) { return "sh -c " + q(r["command"]); }))};
+        t.row[0].fits = [](D r) { return !r["command"].startsWith("root "); };
+        t.global = {tty(one("EDIT YOURS", "crontab -e"))};
+        return {v, t};
+    }
     View kernel() {
         View v;
         v.key = "kernel", v.label = "KERNEL & BOOT", v.columns = {{"MODULE", 26}, {"SIZE", 10, true}, {"USED", 5, true}, {"USED BY", 0}};
         v.query = [] { return QString("lsmod | tail -n +2 | sort"); };
         v.parse = [](const QString& out) { QList<Row> r; for (const QString& l : linesOf(out)) { const QStringList p = wordsOf(l); r << Row{{p[0], bytes(p.value(1).toDouble()), p.value(2), p.value(3)}, {{"name", p[0]}}}; } return r; };
         v.row = {ro(act("MODINFO", [](D r, V) { return "modinfo " + q(r["name"]); })), bad(act("UNLOAD", [](D r, V) { return "pkexec modprobe -r " + q(r["name"]); }))};
-        v.global = {one("KERNEL", "uname -a; echo; cat /proc/cmdline"), one("INSTALLED KERNELS", "pacman -Q 2>/dev/null | grep -E '^linux[^ ]* ' ; echo; ls -1 /boot"), one("BOOT TIME", "systemd-analyze; echo; systemd-analyze blame --no-pager | head -n 20"),
-                    one("BOOTS", "journalctl --list-boots --no-pager | tail -n 10"), one("BOOTLOADER", "bootctl status 2>/dev/null | head -n 30 || echo 'bootctl unavailable'"),
-                    ask("module name", act("LOAD MODULE…", [](D, V v) { return "pkexec modprobe " + q(v); })), one("KERNEL ERRORS", "journalctl -k -b -p 3 --no-pager"), ask("key, e.g. vm.swappiness", act("SYSCTL…", [](D, V v) { return "sysctl " + q(v); }))};
+        v.global = {one("KERNEL", "uname -a; echo; cat /proc/cmdline"), one("INSTALLED KERNELS", "pacman -Q 2>/dev/null | grep -E '^linux[^ ]* ' ; echo; ls -1 /boot"), one("BOOT TIME", sys::on("systemd-analyze; echo; systemd-analyze blame --no-pager | head -n 20", "uptime -s; echo; tail -n 40 /var/log/rc.log 2>/dev/null || echo 'rc_logger=\"YES\" in /etc/rc.conf keeps what the start says'")),
+                    one("BOOTS", sys::on("journalctl --list-boots --no-pager | tail -n 10", "last reboot 2>/dev/null | head -n 10")), one("BOOTLOADER", "bootctl status 2>/dev/null | head -n 30 || echo 'bootctl unavailable'"),
+                    ask("module name", act("LOAD MODULE…", [](D, V v) { return "pkexec modprobe " + q(v); })), one("KERNEL ERRORS", sys::kernelLog("err", 200)), ask("key, e.g. vm.swappiness", act("SYSCTL…", [](D, V v) { return "sysctl " + q(v); }))};
         return v;
     }
     View logs() {
+        if (!sys::systemd()) return plainLogs();
         View v;
         v.key = "logs", v.label = "LOGS", v.nameCol = 1, v.columns = {{"TIME", 9}, {"SOURCE", 22}, {"MESSAGE", 0}}, v.empty = "nothing at this level since the start";
         v.query = [this] { return "journalctl -b -p " + c.opt["prio"] + " -n 300 --no-pager -o short-iso --reverse"; };
@@ -280,6 +339,26 @@ private:
         v.row = {ro(act("SHOW SOURCE", [](D r, V) { return "journalctl -b -t " + q(r["ident"]) + " -n 40 --no-pager"; })), ro(act("WHOLE LINE", [](D r, V) { return "echo " + q(r["line"]); }))};
         v.global = {choice("ERRORS", "prio", "3"), choice("WARNINGS", "prio", "4"), choice("ALL", "prio", "6"), one("KERNEL", "journalctl -k -b -p 4 -n 50 --no-pager"), one("PREVIOUS BOOT", "journalctl -b -1 -p 3 -n 50 --no-pager"),
                     tty(one("FOLLOW", "journalctl -f")), one("DISK USAGE", "journalctl --disk-usage")};
+        return v;
+    }
+
+    View plainLogs() {                                              // no journal: the file the system's logger writes
+        View v;
+        const QString file = sys::logFile(), read = file.isEmpty() ? QString() : sys::readLog() + " " + q(file);
+        v.key = "logs", v.label = "LOGS", v.nameCol = 1, v.columns = {{"TIME", 9}, {"SOURCE", 22}, {"MESSAGE", 0}};
+        v.empty = file.isEmpty() ? "no system log file here: a logger such as syslog-ng, sysklogd or metalog writes one" : "nothing at this level in " + file;
+        v.rootQuery = !file.isEmpty() && !sys::logReadable(), v.hint = file + " is for root: ^R reads it with your password";
+        v.query = [file, read] { return file.isEmpty() ? QString("true") : read + " | tail -n 3000"; };
+        v.parse = [this](const QString& out) {
+            QList<Row> r;
+            const QStringList l = linesOf(out);
+            for (auto i = l.crbegin(); i != l.crend() && r.size() < 300; ++i)
+                if (const sys::LogLine x = sys::logLine(*i); x.good) if (const int w = sys::logWeight(x.text); w <= c.opt["prio"].toInt()) r << Row{{x.time, x.who, x.text}, {{"ident", x.who}, {"line", x.text}}, w == 3};
+            return r;
+        };
+        v.row = {ro(act("SHOW SOURCE", [read](D r, V) { return read + " | grep -F -- " + q(r["ident"]) + " | tail -n 40"; })), ro(act("WHOLE LINE", [](D r, V) { return "echo " + q(r["line"]); }))};
+        v.global = {choice("ERRORS", "prio", "3"), choice("WARNINGS", "prio", "4"), choice("ALL", "prio", "6"), one("KERNEL", sys::kernelLog("warn")), one("DISK USAGE", "du -sh /var/log 2>/dev/null; true")};
+        if (!file.isEmpty()) v.global << tty(one("FOLLOW", QString(sys::logReadable() ? "" : "sudo ") + "tail -n 40 -F " + q(file)));
         return v;
     }
 
@@ -476,7 +555,7 @@ private:
                  act("AUTOSTART OFF", [v](D r, V) { return v() + "autostart --disable " + q(r["name"]); }), tty(d("EDIT XML", "edit")), bad(act("UNDEFINE", [v](D r, V) { return v() + "undefine " + q(r["name"]) + " --nvram 2>/dev/null || " + v() + "undefine " + q(r["name"]); }))};
         a.global = {choice("SYSTEM", "virt", "qemu:///system"), choice("SESSION", "virt", "qemu:///session"), iff([this] { return c.has("virt-manager"); }, ro(act("VIRT-MANAGER", [this](D, V) { return launch("virt-manager --connect " + c.opt["virt"]); }))),
                     g("NETWORKS", "net-list --all"), g("STORAGE POOLS", "pool-list --all --details"), g("NODE", "nodeinfo"), one("HOST CHECK", "virt-host-validate qemu 2>&1 | head -n 40"), one("KVM", "lsmod | grep -E '^kvm'; ls -l /dev/kvm"),
-                    one("DAEMONS", "systemctl status libvirtd.service virtqemud.socket --no-pager 2>&1 | head -n 30")};
+                    one("DAEMONS", sys::on("systemctl status libvirtd.service virtqemud.socket --no-pager 2>&1 | head -n 30", "rc-service libvirtd status"))};
         View i;
         i.key = "incus", i.label = "INCUS", i.needs = {"incus"}, i.autoRefresh = 5000, i.empty = "no incus instances", i.nameCol = 2;
         i.columns = {{"STATE", 9}, {"TYPE", 10}, {"NAME", 24}, {"IPV4", 16}, {"MEMORY", 9, true}, {"SNAPS", 6, true}, {"IMAGE", 0}};
@@ -546,12 +625,16 @@ private:
             }
             return r;
         };
-        Action both = own("SET UP AND START", [this](D r) { c.setUp(r["path"], r["size"].toDouble(), true); }), start = own("START", [this](D r) { c.tellNox({{"start", r["path"]}}); }), set = own("SET UP", [this](D r) { c.setUp(r["path"], r["size"].toDouble(), false); });
-        both.fits = start.fits = set.fits = whole;
+        auto serve = [this, whole](const QString& label, const QString& what, bool red = false) {
+            Action a = own(label, [this, what](D r) { c.model(what, r["path"]); });
+            a.when = [this] { return c.modelCan("whole", ""); };
+            a.danger = red, a.fits = [this, what, whole](D r) { return whole(r) && c.modelCan(what, r["path"]); };
+            return a;
+        };
         Action cancel = own("CANCEL DOWNLOAD", [this](D r) { c.download("", r["path"], 0); });
-        cancel.fits = [](D r) { return !r["partial"].isEmpty(); };
-        m.row = {both, start, set, cancel, ro(act("INFO", [file](D r, V) { return "ls -lh " + file(r) + "; file -b " + file(r) + " | cut -c1-200"; })), bad(act("TO THE TRASH", [file](D r, V) { return "gio trash " + file(r); }))};
-        m.global = {own("GET MODELS", [this](D) { c.goTo("aiget"); }), own("STOP MODEL", [this](D) { c.tellNox({{"do", "stopModel"}}); }), ro(act("FOLDER", [](D, V) { return "mkdir -p " + q(modelDir()) + " && " + launch("xdg-open " + q(modelDir())); })), ro(one("GPU", "nvidia-smi 2>/dev/null || echo 'no nvidia-smi here'"))};
+        cancel.when = [this] { return c.modelCan("partial", ""); };
+        m.row = {serve("START", "start"), serve("RESTART WITH THIS", "restart"), serve("STOP", "stop", true), serve("KEEP FOR THIS MODEL", "keep"), serve("AS IT WAS", "back"), cancel, ro(act("INFO", [file](D r, V) { return "ls -lh " + file(r) + "; file -b " + file(r) + " | cut -c1-200"; })), bad(act("TO THE TRASH", [file](D r, V) { return "gio trash " + file(r); }))};
+        m.global = {own("GET MODELS", [this](D) { c.goTo("aiget"); }), own("LLAMA SETUP", [this](D) { c.goTo("aisetup"); }), ro(act("FOLDER", [](D, V) { return "mkdir -p " + q(modelDir()) + " && " + launch("xdg-open " + q(modelDir())); })), ro(one("GPU", "nvidia-smi 2>/dev/null || echo 'no nvidia-smi here'"))};
         View s;
         s.key = "aiservers", s.label = "AI SERVERS", s.needs = m.needs, s.autoRefresh = 4000, s.empty = "no inference server answers on this computer", s.nameCol = 5;
         s.columns = {{"ADDRESS", 24}, {"CONTEXT", 9, true}, {"PID", 8, true}, {"MEMORY", 10, true}, {"GPU", 10, true}, {"MODEL", 0}};
@@ -598,7 +681,49 @@ private:
         };
         f.row = {own("DOWNLOAD", [this](D r) { c.download(r["repo"], r["file"], r["size"].toDouble()); })};
         f.global = {own("BACK", [this](D) { c.goTo("aiget"); }), own("MODELS", [this](D) { c.goTo("aimodels"); })};
-        return {m, s, g, f};
+        return {m, s, g, f, llamaSetup()};
+    }
+    // llama.cpp itself and what it reaches the cards with. Arch and its relatives have a package for each; elsewhere the
+    // system's own package manager or a build of your own brings it, and OWN BUILD… says which one is used.
+    View llamaSetup() {
+        View v;
+        v.key = "aisetup", v.label = "LLAMA SETUP", v.nameCol = 2, v.columns = {{"STATE", 22}, {"TO FETCH", 10, true}, {"PART", 12}, {"WHAT IT IS FOR", 0}};
+        v.query = [] {
+            QString s = "echo '#OWN'; echo " + q(llama::program()) + "; " + (llama::program().isEmpty() ? QString("echo") : q(llama::program()) + " --version 2>&1 | grep -m1 version || echo") + "; command -v pacman >/dev/null || exit 0; echo '#PAC'; pacman -Q";
+            for (const llama::Part& p : llama::parts()) s += QString(" ") + p.package;
+            s += " 2>/dev/null; echo '#SIZE'; for p in";
+            for (const llama::Part& p : llama::parts()) s += QString(" ") + p.package;
+            return s + "; do n=$(pacman -S --needed -p --print-format %s $p 2>/dev/null) && echo \"$p $(echo \"$n\" | awk '{s+=$1} END{printf \"%.0f\", s}')\"; done; true";
+        };
+        v.info = [](const QString& out) { const QStringList l = out.section("#OWN\n", 1).split('\n'); return l.value(0).isEmpty() ? QString("no llama-server here yet") : l.value(0).replace(QDir::homePath(), "~") + (l.value(1).isEmpty() ? QString() : "  ·  " + l.value(1).simplified()); };
+        v.parse = [](const QString& out) {
+            QList<Row> r;
+            const QString mine = llama::kept().value("program").toString();
+            if (!mine.isEmpty()) r << Row{{QFileInfo(mine).isExecutable() ? "in use" : "not there", "", "own build", QString(mine).replace(QDir::homePath(), "~")}, {{"own", "1"}, {"name", "own build"}}};
+            if (!out.contains("#PAC\n")) {
+                const QString p = QStandardPaths::findExecutable("llama-server");
+                r << Row{{p.isEmpty() ? "not installed" : "installed", "", "llama.cpp", p.isEmpty() ? "install it with your system's package manager, with the backend of your card, or build it and say where with OWN BUILD…" : p + ": its backends were chosen when it was built"}, {{"name", "llama.cpp"}, {"unit", "llama-cpp"}}};
+                return r;
+            }
+            const QString have = "\n" + out.section("#PAC\n", 1).section("#SIZE", 0, 0), sizes = "\n" + out.section("#SIZE\n", 1);
+            auto of = [](const QString& in, const QString& p) { const auto at = in.indexOf("\n" + p + " "); return at < 0 ? QString() : in.mid(at + p.size() + 2).section('\n', 0, 0).trimmed(); };
+            for (const llama::Part& p : llama::parts()) {
+                const QString ver = of(have, p.package), size = of(sizes, p.package);
+                if (ver.isEmpty() && size.isEmpty()) continue;      // this system's repositories do not have it
+                r << Row{{ver.isEmpty() ? "not installed" : ver, ver.isEmpty() ? gb(size.toDouble()) : QString(), p.name, p.what}, {{"unit", p.package}, {"name", p.name}, {"in", ver.isEmpty() ? "" : "1"}, {"pac", "1"}}};
+            }
+            return r;
+        };
+        Action in = tty(act("INSTALL", [](D r, V) { return "sudo pacman -S --needed llama-cpp" + (r["unit"] == "llama-cpp" ? QString() : " " + q(r["unit"])); })), out = bad(tty(act("REMOVE", [](D r, V) { return "sudo pacman -Rs " + q(r["unit"]); })));
+        in.fits = [](D r) { return r["pac"] == "1" && r["in"].isEmpty(); }, out.fits = [](D r) { return r["pac"] == "1" && r["in"] == "1"; };
+        Action build;
+        build.label = "OWN BUILD…", build.input = "path of a llama-server you built (~/llama.cpp/build/bin/llama-server)", build.setOpt = "llamaProgram";
+        Action packaged = own("THE SYSTEM'S ONE", [this](D) { c.set("llamaProgram", ""); });
+        packaged.when = [] { return !llama::kept().value("program").toString().isEmpty(); };
+        v.row = {in, out};
+        v.global = {own("MODELS", [this](D) { c.goTo("aimodels"); }), build, packaged, ro(act("CARDS", [](D, V) { return q(llama::program().isEmpty() ? QString("llama-server") : llama::program()) + " --list-devices"; })),
+                    ro(act("SERVICE", [](D, V) { return llama::statusCommand(llama::init()); })), ro(act("ITS LOG", [](D, V) { return llama::logCommand(llama::init()); }))};
+        return v;
     }
 
     // ---------------------------------------------------------------- NETWORK
@@ -709,7 +834,7 @@ private:
         v.global = {one("SENSORS", "sensors 2>/dev/null || echo 'lm_sensors not installed'"), one("GPU", "nvidia-smi 2>/dev/null || for c in /sys/class/drm/card[0-9]; do echo \"$c: $(grep -E 'DRIVER|PCI_ID' $c/device/uevent 2>/dev/null | tr '\\n' ' ')\"; done"),
                     one("BATTERY", "upower -i $(upower -e | grep -i bat | head -n 1) 2>/dev/null || echo 'no battery'"),
                     one("CPU FREQ", "grep -H . /sys/devices/system/cpu/cpu*/cpufreq/scaling_cur_freq 2>/dev/null | sed 's|/sys/devices/system/cpu/||; s|/cpufreq/scaling_cur_freq:| |'"),
-                    one("THROTTLE LOG", "journalctl -k -b --no-pager 2>/dev/null | grep -iE 'thermal|throttl|temperature above' | tail -n 30 || true")};
+                    one("THROTTLE LOG", sys::kernelLog({}, 5000) + " | grep -iE 'thermal|throttl|temperature above' | tail -n 30 || true")};
         if (!c.zoria.isEmpty()) v.global << one("TEXT SHEET", q(c.zoria) + " diag --text");
         return v;
     }
@@ -719,8 +844,8 @@ private:
         v.info = [this](const QString&) { return c.sleepLocked() ? QString("sleep lock ON") : QString(); };
         v.query = [this] {
             return QString("echo 'SLEEP LOCK|%1'; echo \"PROFILE|$(powerprofilesctl get 2>/dev/null || echo 'power-profiles-daemon missing')\"; for d in $(upower -e 2>/dev/null | grep -i bat); do upower -i \"$d\" | "
-                "awk -F': +' '/state|percentage|energy-rate|time to|capacity|model/{gsub(/^ +/, \"\", $1); print toupper($1) \"|\" $2}'; done; systemd-inhibit --list --no-legend --no-pager 2>/dev/null | "
-                "awk '{ w=$1; what=$6; mode=$NF; $1=$2=$3=$4=$5=$6=\"\"; $NF=\"\"; gsub(/^ +| +$/, \"\"); print \"INHIBIT \" w \"|\" what \" (\" mode \") \" $0 }'").arg(c.sleepLocked() ? "on: suspend and idle actions are blocked while SYSADMIN runs" : "off");
+                "awk -F': +' '/state|percentage|energy-rate|time to|capacity|model/{gsub(/^ +/, \"\", $1); print toupper($1) \"|\" $2}'; done; %2 --list --no-legend --no-pager 2>/dev/null | "
+                "awk '{ w=$1; what=$6; mode=$NF; $1=$2=$3=$4=$5=$6=\"\"; $NF=\"\"; gsub(/^ +| +$/, \"\"); print \"INHIBIT \" w \"|\" what \" (\" mode \") \" $0 }'").arg(c.sleepLocked() ? "on: suspend and idle actions are blocked while SYSADMIN runs" : "off", sys::inhibitor());
         };
         v.parse = [](const QString& out) { return pipeRows(out, {"key", "value"}); };
         Action lock = own("SLEEP LOCK", [this](D) { c.sleepLock(); });
@@ -730,9 +855,9 @@ private:
         const QString by = !qEnvironmentVariable("WAYFIRE_SOCKET").isEmpty() ? "wayfire" : !qEnvironmentVariable("HYPRLAND_INSTANCE_SIGNATURE").isEmpty() ? "hyprland" : "labwc";
         const QString out = desk ? "sh /usr/share/zoria/scripts/logout.sh " + by : QString("loginctl terminate-session \"$XDG_SESSION_ID\"");
         auto profile = [](const QString& l, const QString& p) { return one(l, "powerprofilesctl set " + p + " && powerprofilesctl get"); };
-        v.global = {lock, profile("POWER SAVER", "power-saver"), profile("BALANCED", "balanced"), profile("PERFORMANCE", "performance"), sure(one("SUSPEND", "systemctl suspend")),
-                    iff([] { static const bool can = [] { for (const char* p : {"/sys/power/disk"}) { QFile f(p); if (f.open(QIODevice::ReadOnly)) return !f.readAll().contains("[disabled]"); } return false; }(); return can; }, sure(one("HIBERNATE", "systemctl hibernate"))),
-                    one("LOCK", desk ? "sh /usr/share/zoria/scripts/labwc-lock.sh" : "loginctl lock-session"), bad(one("LOG OUT", out)), bad(one("REBOOT", "systemctl reboot")), bad(one("SHUT DOWN", "systemctl poweroff"))};
+        v.global = {lock, profile("POWER SAVER", "power-saver"), profile("BALANCED", "balanced"), profile("PERFORMANCE", "performance"), sure(one("SUSPEND", sys::power("suspend"))),
+                    iff([] { static const bool can = [] { for (const char* p : {"/sys/power/disk"}) { QFile f(p); if (f.open(QIODevice::ReadOnly)) return !f.readAll().contains("[disabled]"); } return false; }(); return can; }, sure(one("HIBERNATE", sys::power("hibernate")))),
+                    one("LOCK", desk ? "sh /usr/share/zoria/scripts/labwc-lock.sh" : "loginctl lock-session"), bad(one("LOG OUT", out)), bad(one("REBOOT", sys::power("reboot"))), bad(one("SHUT DOWN", sys::power("poweroff")))};
         return v;
     }
 };

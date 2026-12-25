@@ -138,6 +138,7 @@ public:
     std::function<void()> onPick, onSort;
     std::function<void(const QString&, bool)> onOpen;
     std::function<void()> onEnter;
+    std::function<bool()> onRight;                                  // for a view with something beside its lines
     Table() { setFocusPolicy(Qt::StrongFocus); setFrameShape(NoFrame); setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff); viewport()->setMouseTracking(true); setMinimumWidth(px(200)); }
 
     int rowH() const { return px(22); }
@@ -322,7 +323,7 @@ protected:
         case Qt::Key_PageUp: return move(-std::max(1, room() / rowH() - 1));
         case Qt::Key_Home: for (int i = 0; i < lines.size(); ++i) if (!lines[i].head) { pick(i); scrollBack(); break; } return;
         case Qt::Key_End: for (int i = int(lines.size()) - 1; i >= 0; --i) if (!lines[i].head) return pick(i); return;
-        case Qt::Key_Right: if (l && l->can && !l->open && onOpen) onOpen(l->id, true); else move(1); return;
+        case Qt::Key_Right: if (onRight && onRight()) return; if (l && l->can && !l->open && onOpen) onOpen(l->id, true); else move(1); return;
         case Qt::Key_Left:
             if (l && l->can && l->open && onOpen) return onOpen(l->id, false);
             if (l && l->depth) for (int i = at(picked) - 1, d = l->depth; i >= 0; --i) if (!lines[i].head && lines[i].depth < d) return pick(i);

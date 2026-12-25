@@ -8,7 +8,7 @@ mkdir -p "$out"
 main=${MAIN:-src/sysadmin.cpp}
 name=${NAME:-$(basename "$main" .cpp)}
 mods="Qt6Widgets Qt6DBus Qt6Svg vterm"
-case $main in tests/*) mods="$mods Qt6Test" ;; esac
+case $main in tests/*) mods="$mods Qt6Test Qt6Network" ;; esac
 pkg-config --exists $mods || { echo "build.sh: SYSADMIN needs $mods (pkg-config): on Arch, pacman -S --needed qt6-base qt6-svg libvterm" >&2; exit 1; }
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

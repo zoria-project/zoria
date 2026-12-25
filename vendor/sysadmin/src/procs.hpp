@@ -259,7 +259,7 @@ inline bool compositorOrShell(const QString& comm) {
 }
 inline QString unitOf(const QString& cg) {                         // the innermost service or scope
     const QStringList parts = cg.split('/', Qt::SkipEmptyParts);
-    for (int i = int(parts.size()) - 1; i >= 0; --i) if (parts[i].endsWith(".service") || parts[i].endsWith(".scope")) return parts[i];
+    for (int i = int(parts.size()) - 1; i >= 0; --i) { if (parts[i].endsWith(".service") || parts[i].endsWith(".scope")) return parts[i]; if (parts[i].startsWith("openrc.")) return parts[i].mid(7) + ".service"; }      // OpenRC names a service's group so
     return {};
 }
 inline QString appOfScope(const QString& unit) {                   // app-com.example.App-1234.scope, app-gnome-org.x.App-12.scope, app-x@1.service, x-1234.scope
