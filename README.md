@@ -15,7 +15,7 @@ frames, colours, cursor, lock screen and login screen. Switch the whole look, or
 I live in it: hours at a time, on a machine kept under heavy load, and it has stayed relatively light on resources.
 Measured benchmarks will follow.
 
-> **Beta** (`v0.1.0-beta.0+kaleidoscope.hare.26`): expect rough edges. Found one? `Meta+Shift+B` collects a bug report;
+> **Beta** (`v0.1.0-beta.0+kaleidoscope.hare.28`): expect rough edges. Found one? `Meta+Shift+B` collects a bug report;
 > [open an issue](https://github.com/zoria-project/zoria/issues) and I will fix it fast.
 
 ![A tour of the desktop: the start menu, the desktops as a grid, a notification, a countdown, the menu for everything, CONTROL, the shortcut sheet and the session screen](docs/showcase/tour.gif)
