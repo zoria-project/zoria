@@ -187,10 +187,10 @@ Singleton {
         { key: "bluetooth", label: "Bluetooth" },
         { key: "night", label: "Night light" },
         { key: "dnd", label: "Do not disturb" },
-        { key: "mute", label: "Speaker mute" },
-        { key: "mic", label: "Microphone mute" },
-        { key: "awake", label: "No sleep" },
-        { key: "remind", label: "Reminder" },
+        { key: "mute", label: "Sound" },
+        { key: "mic", label: "Microphone" },
+        { key: "awake", label: "Stay awake" },
+        { key: "remind", label: "Reminders" },
         { key: "mail", label: "Mail" }
     ]
 

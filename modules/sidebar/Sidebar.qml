@@ -31,15 +31,15 @@ PanelWindow {
     function quickLabel(key) {
         const item = QuickToggles.get(key)
         const title = item ? item.title : key
-        return key === "remind" && Reminders.count > 0 ? title + " [" + Reminders.count + "]" : title
+        return key === "remind" && Reminders.count > 0 && !root.cardsStyle ? title + (Theme.plain ? "  ·  " + Reminders.count : " [" + Reminders.count + "]") : title
     }
     function quickActive(key) {
         if (key === "wifi") return Net.wifiEnabled
         if (key === "bluetooth") return Bt.enabled
         if (key === "night") return Display.night
         if (key === "dnd") return Notifs.dnd
-        if (key === "mute") return Audio.muted
-        if (key === "mic") return Audio.micMuted
+        if (key === "mute") return !Audio.muted
+        if (key === "mic") return Audio.micReady && !Audio.micMuted
         if (key === "awake") return SleepLock.active
         if (key === "remind") return reminders.open
         return false
@@ -70,8 +70,8 @@ PanelWindow {
             : Bt.connected.length > 1 ? Bt.connected.length + " devices" : "On"
         if (key === "night") return on ? "Warm screen" : "Off"
         if (key === "dnd") return on ? "Silenced" : "Off"
-        if (key === "mute") return on ? "Muted" : "Sound on"
-        if (key === "mic") return on ? "Muted" : "Listening"
+        if (key === "mute") return on ? "On" : "Muted"
+        if (key === "mic") return on ? "Listening" : "Muted"
         if (key === "awake") return on ? "Staying awake" : "Off"
         if (key === "remind") return Reminders.count > 0 ? Reminders.count + " set" : "None"
         if (key === "mail") return "Open"
@@ -181,7 +181,7 @@ PanelWindow {
                     Layout.fillWidth: true
                     TypeText {
                         Layout.fillWidth: true
-                        content: root.classicStyle ? "CONTROL"
+                        content: Theme.plain ? "Control" : root.classicStyle ? "CONTROL"
                             : root.dashboardStyle ? "// SYSTEM DASHBOARD"
                             : root.compactStyle ? "// QUICK CONTROL"
                             : "// CONTROL"
@@ -217,7 +217,7 @@ PanelWindow {
                         Layout.column: (QuickToggles.get(modelData) || ({ column: 0 })).column
                         Layout.columnSpan: (QuickToggles.get(modelData) || ({ span: 1 })).span
                         glyph: root.quickGlyph(modelData)
-                        title: root.quickLabel(modelData).replace(/ \[\d+\]$/, "")
+                        title: root.quickLabel(modelData)
                         // a renamed tile keeps its own name; the built-in ones have a short one
                         shortTitle: (QuickToggles.get(modelData) || {}).title === (QuickToggles.defaults.find(d => d.id === modelData) || {}).title ? (QuickToggles.shortTitles[modelData] || "") : ""
                         subtitle: root.quickState(modelData)
@@ -421,7 +421,7 @@ PanelWindow {
                 visible: ControlLayout.shown("soundtrack") && !!Soundtrack.suggestion
                 spacing: 6
                 Txt {
-                    text: "SOUNDTRACK"
+                    text: Theme.say("SOUNDTRACK")
                     color: Theme.fgFaint
                     font.pixelSize: 10
                     font.bold: true
@@ -486,11 +486,11 @@ PanelWindow {
                     AsciiBar { value: SysMon.cpu; nerdIcon: "󰍛"; cells: root.dashboardStyle ? 30 : root.compactStyle ? 16 : 22 }
                     Txt { text: Math.round(SysMon.cpu * 100) + "%"; font.pixelSize: Theme.fontSmall }
 
-                    Txt { text: "MEM"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall }
+                    Txt { text: Theme.say("MEM"); color: Theme.fgDim; font.pixelSize: Theme.fontSmall }
                     AsciiBar { value: SysMon.mem; nerdIcon: "󰘚"; cells: root.dashboardStyle ? 30 : root.compactStyle ? 16 : 22 }
                     Txt { text: SysMon.fmtBytes(SysMon.memUsed); font.pixelSize: Theme.fontSmall }
 
-                    Txt { text: "DISK"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall }
+                    Txt { text: Theme.say("DISK"); color: Theme.fgDim; font.pixelSize: Theme.fontSmall }
                     AsciiBar { value: SysMon.disk; nerdIcon: "󰋊"; cells: root.dashboardStyle ? 30 : root.compactStyle ? 16 : 22 }
                     Txt { text: Math.round(SysMon.disk * 100) + "%"; font.pixelSize: Theme.fontSmall }
                 }
@@ -504,7 +504,7 @@ PanelWindow {
                 Txt {
                     Layout.fillWidth: !root.cardsStyle
                     text: root.cardsStyle ? "Notifications"
-                        : "NOTIFICATIONS [" + Notifs.history.length + "]"
+                        : Theme.plain ? "Notifications  ·  " + Notifs.history.length : "NOTIFICATIONS [" + Notifs.history.length + "]"
                           + (Notifs.groupKeys.length < Notifs.history.length ? " · " + Notifs.groupKeys.length + " APPS" : "")
                     color: root.cardsStyle ? Theme.fg : Theme.fgDim
                     font.pixelSize: root.cardsStyle ? Theme.fontNormal : Theme.fontSmall
@@ -525,7 +525,7 @@ PanelWindow {
                     flat: true; fontSize: Theme.fontSmall
                     onClicked: Notifs.dnd = false
                 }
-                Btn { label: root.cardsStyle ? "Clear all" : "CLEAR"; flat: root.cardsStyle; visible: !root.cardsStyle || Notifs.history.length > 0
+                Btn { label: root.cardsStyle ? "Clear all" : Theme.plain ? "Clear all" : "CLEAR"; flat: root.cardsStyle; visible: !root.cardsStyle || Notifs.history.length > 0
                       enabled: Notifs.history.length > 0; onClicked: Notifs.clearAll() }
             }
 

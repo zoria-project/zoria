@@ -106,8 +106,8 @@ PanelWindow {
                 Column { visible: root.pane === 1; width: parent.width; spacing: 10
                     SlabSlider { caption: "Output volume"; value: Audio.volume; onMoved: v => Audio.setVolume(v) }
                     Row { spacing: 8
-                        Btn { label: "Speaker mute"; active: Audio.muted; onClicked: { Audio.toggleMute() } }
-                        Btn { visible: Audio.micReady; label: "Microphone mute"; active: Audio.micMuted; onClicked: { Audio.toggleMic() } } }
+                        Btn { label: "Sound"; active: !Audio.muted; onClicked: { Audio.toggleMute() } }
+                        Btn { visible: Audio.micReady; label: "Microphone"; active: !Audio.micMuted; onClicked: { Audio.toggleMic() } } }
                 }
                 // --- Display
                 Column { visible: root.pane === 2; width: parent.width; spacing: 10
@@ -118,7 +118,7 @@ PanelWindow {
                 // --- Power
                 Column { visible: root.pane === 3; width: parent.width; spacing: 10
                     Loader { width: parent.width; source: "PowerModes.qml" }
-                    Btn { label: "No sleep"; active: SleepLock.active; onClicked: { SleepLock.toggle() } }
+                    Btn { label: "Stay awake"; active: SleepLock.active; onClicked: { SleepLock.toggle() } }
                 }
                 // --- Session
                 Row { visible: root.pane === 4; spacing: 8

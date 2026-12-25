@@ -6,15 +6,17 @@ import Quickshell.Io
 
 Singleton {
     id: root
+    // each is named after the thing and lit while that thing is on, by the same words everywhere (CONTROL, the menu, Settings)
     readonly property var defaults: [
         { id: "wifi", title: "Wi-Fi" }, { id: "bluetooth", title: "Bluetooth" },
         { id: "night", title: "Night light" }, { id: "dnd", title: "Do not disturb" },
-        { id: "mute", title: "Speaker mute" }, { id: "mic", title: "Microphone mute" },
-        { id: "awake", title: "No sleep" }, { id: "remind", title: "Reminder" },
+        { id: "mute", title: "Sound" }, { id: "mic", title: "Microphone" },
+        { id: "awake", title: "Stay awake" }, { id: "remind", title: "Reminders" },
         { id: "mail", title: "Mail" }
     ]
     // what a tile says when its whole title does not fit (a narrow panel): a word, not "Do not di…"
-    readonly property var shortTitles: ({ "dnd": "Quiet", "mute": "Speaker", "mic": "Mic", "night": "Night", "remind": "Remind" })
+    readonly property var shortTitles: ({ "dnd": "Quiet", "mic": "Mic", "night": "Night", "remind": "Remind" })
+    readonly property var formerTitles: ({ "mute": "Speaker mute", "mic": "Microphone mute", "awake": "No sleep", "remind": "Reminder" })      // until 0.1.0beta0-28: a saved one is no name of yours
     property int columns: 3
     property var items: defaults.map((x, i) => ({
         id: x.id, title: x.title, builtin: true, command: "", shown: true,
@@ -90,7 +92,7 @@ Singleton {
                 const merged = []
                 for (let i = 0; i < root.defaults.length; i++) {
                     const d = root.defaults[i], s = saved.find(x => x && x.id === d.id) || ({})
-                    merged.push({ id: d.id, title: s.title || d.title, builtin: true, command: "",
+                    merged.push({ id: d.id, title: s.title && s.title !== root.formerTitles[d.id] ? s.title : d.title, builtin: true, command: "",
                         shown: s.shown !== false, row: Math.max(0, Number(s.row) || 0),
                         column: Math.max(0, Math.min(root.columns - 1, Number(s.column) || 0)),
                         span: Math.max(1, Math.min(root.columns, Number(s.span) || 1)) })

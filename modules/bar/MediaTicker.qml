@@ -18,7 +18,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: Theme.tonal ? height / 2 : 0
+        radius: Theme.tonal ? height / 2 : Math.min(Theme.hl, height / 2)
         color: Theme.tonal ? (mouse.containsMouse ? Theme.hoverLayer : Theme.alpha(Theme.fg, 0.04))
             : mouse.containsMouse ? (Theme.aeroBar ? Qt.alpha(Config.aeroGlowTint, 0.22) : Theme.bgRaised) : "transparent"
     }

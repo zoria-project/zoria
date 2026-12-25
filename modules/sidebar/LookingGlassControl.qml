@@ -55,15 +55,7 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
 
-    // a card is named after the thing, and lit while that thing is on (the shared list names some after the act:
-    // "Speaker mute", "No sleep", which read as the opposite of the state under them)
     function quickLabel(key) {
-        if (key === "mute") return "Sound"
-        if (key === "mic") return "Microphone"
-        if (key === "awake") return "Stay awake"
-        if (key === "night") return "Night light"
-        if (key === "dnd") return "Do not disturb"
-        if (key === "remind") return "Reminders"
         const item = QuickToggles.get(key)
         return item ? item.title : key
     }

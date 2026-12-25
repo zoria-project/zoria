@@ -121,7 +121,7 @@ PopupWindow {
             y: root.inset
             width: parent.width - 2 * x
             elide: Text.ElideRight
-            content: root.title
+            content: Theme.head(root.title)
             color: Theme.fgDim
             font.pixelSize: Theme.fontSmall
             font.bold: true

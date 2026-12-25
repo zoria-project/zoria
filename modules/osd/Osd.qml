@@ -125,8 +125,8 @@ PanelWindow {
             anchors.margins: Theme.pad
             spacing: 10
             Txt {
-                Layout.preferredWidth: 44
-                text: root.kind === "brightness" ? "DISP" : (Audio.muted ? "MUTE" : "VOL")
+                Layout.preferredWidth: Theme.plain ? Theme.px(80) : 44
+                text: root.kind === "brightness" ? Theme.say("DISP") : Audio.muted ? (Theme.plain ? "Muted" : "MUTE") : Theme.say("VOL")
                 font.bold: true
                 color: Theme.barInk
                 style: Theme.aeroBar ? Text.Outline : Text.Normal

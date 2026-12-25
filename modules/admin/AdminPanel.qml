@@ -336,7 +336,7 @@ PanelWindow {
                     TypeText {
                         Layout.fillWidth: true
                         elide: Text.ElideRight
-                        content: (Theme.tonal ? "" : "//  ") + Admin.cat.label + (Admin.views.length > 1 ? " / " + Admin.pane.label : "")
+                        content: (Theme.plain ? "" : "//  ") + Admin.cat.label + (Admin.views.length > 1 ? " / " + Admin.pane.label : "")
                             + (Admin.info !== "" ? "  ·  " + Admin.info : "")
                             + (Admin.loading ? "  [ ... ]" : "")
                         color: Theme.fgDim

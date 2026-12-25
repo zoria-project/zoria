@@ -101,6 +101,9 @@ Singleton {
     // Hover and press lay a faint tint of the ink over whatever is there, so the thing under the pointer answers without
     // jumping out; what is ON sits in a soft container of the accent with the accent as its ink. Nothing inverts.
     readonly property bool tonal: Config.tonal
+    // plain words: "// ", "[ ]" and CAPITALS are the voice of the terminal looks (surfaceStyle hud: GHOST's and REDLINE's families) alone
+    readonly property bool plain: tonal || Config.surfaceStyle !== "hud"
+    readonly property real hl: radius > 0 ? Math.min(radius, 12) : 0      // the corners of what is lit or picked: square in a square look only
     readonly property bool lightInk: fg.hslLightness > 0.6         // light text: a dark look (STARGLASS's glass, D39)
     readonly property color hoverLayer: alpha(fg, 0.07)
     readonly property color pressLayer: alpha(fg, 0.13)
@@ -115,11 +118,11 @@ Singleton {
         // ZORIA's own applications are names, in capitals wherever they are said ("Open in STRATA", "Ask NOX")
         "ZORIA", "STRATA", "NOX", "RAVEN", "SCRIBE", "SIPHON", "FATHOM", "ALMANAC", "HOURGLASS", "TAPEDECK", "LOCKET", "TRAWL",
         "WELES", "LACQUER", "DRAGNET", "SONAR", "CAIRN", "HOARD", "TALLY", "SYSADMIN", "SCRIM"]
-    readonly property var spelled: ({ "WI-FI": "Wi-Fi" })
-    // A SHOUTED LABEL in sentence case under the tonal language ("SHUT DOWN" -> "Shut down"); anything else as it is.
+    readonly property var spelled: ({ "WI-FI": "Wi-Fi", "VOL": "Volume", "DISP": "Brightness", "MEM": "Memory" })
+    // A SHOUTED LABEL in sentence case where the look speaks plainly ("SHUT DOWN" -> "Shut down"); anything else as it is.
     function say(s) {
         const t = String(s === undefined || s === null ? "" : s)
-        if (!tonal || !/[A-Z]/.test(t) || /[a-z]/.test(t)) return t
+        if (!plain || !/[A-Z]/.test(t) || /[a-z]/.test(t)) return t
         let first = true
         return t.replace(/[A-Z][A-Z0-9'-]*/g, w => {
             const keep = acronyms.indexOf(w.replace(/[^A-Z0-9]/g, "")) >= 0
@@ -127,6 +130,11 @@ Singleton {
             first = false
             return out
         })
+    }
+    // A title and what it is about: "// JOBS", "RUN // 5 results" in the terminal looks, "Jobs", "Run  ·  5 results" elsewhere.
+    function head(s) {
+        const t = String(s === undefined || s === null ? "" : s)
+        return plain ? t.replace(/^\/\/ +/, "").split(/ +\/\/ +/).map((x, i) => i === 0 ? say(x) : x).join("  ·  ") : t
     }
     // The accent for small text on a card: the accent itself where it can be read there, else the text's own colour (a pale
     // accent on a white card, as in SKY GLASS, is a fill and not an ink).
@@ -159,8 +167,8 @@ Singleton {
         for (let i = 0; i < 6 && apart(c) < 2.4; i++) c = lightInk ? Qt.lighter(c, 1.15) : Qt.darker(c, 1.15)
         return c
     }
-    // A name set off as a tag: "[ FIREFOX ]" in the terminal voices, the name itself under the tonal language.
-    function tag(s) { return tonal ? String(s) : "[ " + String(s).toUpperCase() + " ]" }
+    // A name set off as a tag: "[ FIREFOX ]" in the terminal voice, the name itself elsewhere.
+    function tag(s) { return plain ? String(s) : "[ " + String(s).toUpperCase() + " ]" }
 
     // Nerd Font (Material Design) glyphs, kept in one place.
     function g(codepoint) { return String.fromCodePoint(codepoint) }

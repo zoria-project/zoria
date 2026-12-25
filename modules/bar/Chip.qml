@@ -49,7 +49,7 @@ Item {
         border.width: root.glassTray ? (root.active || (root.interactive && mouse.containsMouse) ? 1 : 0)
             : !root.tonal && (Config.barStyle === "frontpanel" || Config.barStyle === "workbench" || root.slabWell) ? 1 : 0
         border.color: root.glassTray ? Qt.alpha("white", 0.55) : root.active ? Theme.accent : Theme.lineDim
-        radius: root.tonal ? (root.rail ? Math.min(10, height / 2) : height / 2) : Config.barStyle === "plasma" ? Theme.radius : 0
+        radius: root.tonal ? (root.rail ? Math.min(10, height / 2) : height / 2) : Config.barStyle === "plasma" ? Theme.radius : root.slabWell ? 0 : Math.min(Theme.hl, height / 2)
         Behavior on color { enabled: root.tonal; ColorAnimation { duration: 120 } }
     }
 

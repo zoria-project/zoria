@@ -27,7 +27,7 @@ Box {
             Layout.preferredWidth: 84
             Layout.preferredHeight: 84
             color: Theme.bgRaised
-            radius: Theme.tonal ? 12 : 0
+            radius: Theme.tonal ? 12 : Theme.hl
             border.width: Theme.tonal ? 0 : 1
             border.color: Theme.lineDim
 

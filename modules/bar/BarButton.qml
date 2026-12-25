@@ -31,7 +31,7 @@ Rectangle {
     readonly property bool raisedKey: Theme.keyBar && !orb         // the bevelled taskbar: every bar button is a raised key
     implicitWidth: rail ? rail.width(cells) : orb ? implicitHeight : Math.max(implicitHeight, content.implicitWidth + (tonal ? 20 : keycap ? 22 : 14))
     implicitHeight: orb ? Math.max(24, Math.min(38, Config.barHeight - 4)) : tonal ? Theme.px(34) : keycap ? Math.max(Theme.px(28), Config.barHeight - 8) : Theme.px(30)
-    radius: orb ? (rail ? 4 : width / 2) : tonal && rail ? Math.min(10, height / 2) : tonal ? (prominent ? Theme.soft(Math.min(12, height / 2)) : height / 2) : 0
+    radius: orb ? (rail ? 4 : width / 2) : tonal && rail ? Math.min(10, height / 2) : tonal ? (prominent ? Theme.soft(Math.min(12, height / 2)) : height / 2) : keycap || raisedKey ? 0 : Math.min(Theme.hl, height / 2)
     color: tonal ? (prominent ? (mouse.pressed ? Qt.tint(Theme.accentSoft, Theme.pressLayer) : hot ? Qt.alpha(Theme.accent, 0.3) : Theme.accentSoft)
                     : active ? Theme.accentSoft : mouse.pressed ? Theme.pressLayer : mouse.containsMouse ? Theme.hoverLayer : "transparent")
         : keycap ? (mouse.pressed ? Theme.bg : hot ? Theme.accent : Theme.bgRaised)

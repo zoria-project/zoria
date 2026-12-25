@@ -50,7 +50,7 @@ ColumnLayout {
     ControlLayoutEditor { Layout.fillWidth: true }
     Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.lineDim }
 
-    Txt { text: "CUSTOM CONTROL BLOCKS"; font.bold: true; font.pixelSize: Theme.fontNormal }
+    Txt { text: Theme.say("CUSTOM CONTROL BLOCKS"); font.bold: true; font.pixelSize: Theme.fontNormal }
     Txt {
         Layout.fillWidth: true
         text: "Cards stay in CONTROL. Commands run in the user session; sudo, su, doas and pkexec are rejected."

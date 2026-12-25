@@ -17,16 +17,19 @@ Rectangle {
 
     width: parent ? parent.width : 300
     height: detail !== "" ? 36 : 26
+    radius: Math.min(Theme.hl, 8)
     color: mouse.containsMouse ? Theme.accent : (current ? Theme.bgRaised : "transparent")
 
+    readonly property string sign: Theme.plain ? Theme.g(0xF012C) + " " : "> "        // a tick, or the prompt of the terminal looks
     readonly property bool marker: marks && glyph === ""
     function esc(t) { return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }
-    TextMetrics { id: mark; text: "> "; font.family: Theme.font; font.pixelSize: Theme.fontSmall; font.bold: true }
+    TextMetrics { id: mark; text: root.sign; font.family: Theme.font; font.pixelSize: Theme.fontSmall; font.bold: true }
     Text {
         visible: root.marker && root.current
         x: 6
         y: names.y
-        text: "> "
+        textFormat: Text.PlainText
+        text: root.sign
         color: mouse.containsMouse ? Theme.onAccent : Theme.fg
         font: mark.font
     }

@@ -10,7 +10,7 @@ import qs.modules.settings
 
 BarPopup {
     name: "net"
-    title: "NETWORK // " + (Net.type === "ethernet" ? "ETH" : Net.type === "wifi" ? "WI-FI" : "OFFLINE")
+    title: "NETWORK // " + (Theme.plain ? (Net.type === "ethernet" ? "wired" : Net.type === "wifi" ? "Wi-Fi" : "offline") : Net.type === "ethernet" ? "ETH" : Net.type === "wifi" ? "WI-FI" : "OFFLINE")
     popupWidth: 400
     NetworkSettings { width: parent.width }
     Btn { label: "Settings"; onClicked: { Settings.openDomain("NETWORK"); Ui.popupClosed("net") } }

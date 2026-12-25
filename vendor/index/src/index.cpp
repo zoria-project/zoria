@@ -42,6 +42,7 @@
 #endif
 #include "apptheme.hpp"
 #include "foldericon.hpp"
+#include "shape.hpp"
 #include "appdialogs.hpp"
 #include "files_queue.hpp"
 #include "files_thumbs.hpp"
@@ -342,19 +343,20 @@ private:
 class PlaceDelegate : public QStyledItemDelegate {
 public:
     using QStyledItemDelegate::QStyledItemDelegate;
-    QColor track, fill, warn, ink, inkOver;
+    QColor track, fill, warn, ink, inkOver, picked;                  // picked: the ink on a row filled with the accent (a bevelled or slab look)
     QPoint over{-1, -1};                                             // where the pointer is in the list, for the mark under it
     // the square at a row's right end where its unmount mark is
     static QRect ejectSpot(const QRect& row) { return QRect(row.right() - 26, row.top() + (row.height() - 22) / 2, 22, 22); }
     void paint(QPainter* g, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
         QStyledItemDelegate::paint(g, option, index);
+        const bool solid = picked.isValid() && (option.state & QStyle::State_Selected);
         if (index.data(RoleEject).toBool()) {                       // a bar with an arrowhead over it, as on any player
             QRect spot = ejectSpot(option.rect);
             g->save();
             g->setRenderHint(QPainter::Antialiasing);
             bool on = spot.contains(over);
             if (on) { g->setPen(Qt::NoPen); g->setBrush(track); g->drawRoundedRect(spot, 5, 5); }
-            QPen pen(on ? inkOver : ink, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+            QPen pen(on ? inkOver : solid ? picked : ink, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
             g->setPen(pen);
             g->setBrush(Qt::NoBrush);
             QPointF c = spot.center();
@@ -374,7 +376,7 @@ public:
         g->setBrush(track);
         g->drawRoundedRect(r, 1.5, 1.5);
         double part = std::clamp(used.toDouble(), 0.0, 1.0);
-        g->setBrush(part > 0.9 ? warn : fill);
+        g->setBrush(solid ? picked : part > 0.9 ? warn : fill);
         g->drawRoundedRect(QRectF(r.left(), r.top(), std::max(3.0, r.width() * part), r.height()), 1.5, 1.5);
         g->restore();
     }
@@ -1378,12 +1380,12 @@ private:
     QIcon resolveIcon(const QString& themeIcon, const QString& /*kind*/, const QFileInfo* fi = nullptr) const {
         if (!themeIcon.isEmpty()) {
             QIcon ic = QIcon::fromTheme(themeIcon);
-            if (!ic.isNull()) return ic;
+            if (!ic.isNull()) return shape::worn(ic, themeIcon, m_theme);
         }
         if (fi) {
             if (fi->isDir()) {
                 QIcon f = QIcon::fromTheme("folder");
-                if (!f.isNull()) return f;
+                if (!f.isNull()) return shape::worn(f, "folder", m_theme);
             } else {
                 QMimeType mt = mimeOf(*fi);
                 QIcon m = QIcon::fromTheme(mt.iconName(), QIcon::fromTheme(mt.genericIconName()));
@@ -2244,6 +2246,7 @@ private:
         m_placeDelegate->warn = QColor(t.critical);
         m_placeDelegate->ink = QColor(t.fgDim);
         m_placeDelegate->inkOver = QColor(t.fg);
+        m_placeDelegate->picked = shape::of(t) == shape::Kind::Round ? QColor() : QColor(t.onAccent);
 
         QString qss = QString(R"(
             QMainWindow, QWidget { background-color: %1; color: %2; font-family: "%3", "Inter", "Noto Sans", sans-serif; font-size: %4px; }
@@ -2331,7 +2334,7 @@ private:
         )").arg(shellTone, t.fg, fontFam).arg(fn).arg(fn + 1).arg(px(12)).arg(px(14)).arg(px(8)).arg(std::min(rad, px(10)))
            .arg(hover, sel, t.fgDim, field).arg(px(4)).arg(std::min(rad, px(8))).arg(t.accent, t.onAccent).arg(px(15))
            .arg(card).arg(rad).arg(rowHover, rowSel, hair).arg(fs).arg(px(10)).arg(px(3)).arg(px(6));
-        setStyleSheet(qss);
+        setStyleSheet(qss + shape::sheet(t, shellTone, [this](int n) { return px(n); }));
         populatePlaces();
         forEachPane([this] { sizeViews(); });                       // the views' own text size rides on the new one
     }
@@ -3397,8 +3400,7 @@ private:
             QString own = m_slowHere ? QString() : foldericon::drawn(folderIconOf(fi.absoluteFilePath()));
             if (!own.isEmpty()) {
                 QIcon ic = own.startsWith('/') ? QIcon(own) : QIcon::fromTheme(own);
-                if (!ic.isNull() && !ic.availableSizes().isEmpty()) return ic;
-                if (!ic.isNull() && !own.startsWith('/')) return ic;
+                if (!ic.isNull() && (!own.startsWith('/') || !ic.availableSizes().isEmpty())) return own.startsWith('/') ? ic : shape::worn(ic, own, m_theme);
             }
         }
         QString pxKind = isDir ? "folder" : isArchiveName(fi.fileName()) ? "archive" : "document";

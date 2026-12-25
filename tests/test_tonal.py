@@ -89,9 +89,10 @@ class Gated(unittest.TestCase):
         self.assertIn('readonly property bool cardsStyle: panelStyle === "cards"', side)
         self.assertIn("visible: ControlLayout.shown(\"quick\") && !root.cardsStyle", side)
 
-    def test_the_terminal_voice_stays_for_the_others(self):
+    def test_the_terminal_voice_is_ghosts_and_redlines_alone(self):
         theme = qml("config/Theme.qml")
-        self.assertIn('function tag(s) { return tonal ? String(s) : "[ " + String(s).toUpperCase() + " ]" }', theme)
+        self.assertIn('readonly property bool plain: tonal || Config.surfaceStyle !== "hud"', theme)
+        self.assertIn('function tag(s) { return plain ? String(s) : "[ " + String(s).toUpperCase() + " ]" }', theme)
         self.assertIn('"// SYSTEM DASHBOARD"', qml("modules/sidebar/Sidebar.qml"))
 
 
@@ -103,7 +104,7 @@ class SentenceCase(unittest.TestCase):
         acr = re.search(r"readonly property var acronyms: (\[.*?\])", theme, re.S).group(1)
         spelled = re.search(r"readonly property var spelled: \((\{.*?\})\)", theme).group(1)
         body = re.search(r"function say\(s\) \{(.*?)\n    \}", theme, re.S).group(1)
-        js = f"const tonal = true, acronyms = {acr}, spelled = {spelled};\nfunction say(s) {{{body}\n}}\n" + \
+        js = f"const plain = true, acronyms = {acr}, spelled = {spelled};\nfunction say(s) {{{body}\n}}\n" + \
             'console.log(JSON.stringify(["SHUT DOWN", "CPU LOAD", "Wi-Fi", "WI-FI", "CONFIRM?", "OK", "LOG OUT", "\\u{F0425}", "ALL APPLICATIONS"].map(say)))'
         node = shutil.which("node")
         if not node:

@@ -85,8 +85,8 @@ FloatingPanel {
 
             RowLayout {
                 Layout.fillWidth: true
-                Txt { Layout.preferredWidth: 210; text: "TIMER"; color: root.inkDim; font.pixelSize: 10; font.bold: true }
-                Txt { Layout.preferredWidth: 190; text: "NEXT"; color: root.inkDim; font.pixelSize: 10; font.bold: true }
+                Txt { Layout.preferredWidth: 210; text: Theme.say("TIMER"); color: root.inkDim; font.pixelSize: 10; font.bold: true }
+                Txt { Layout.preferredWidth: 190; text: Theme.say("NEXT"); color: root.inkDim; font.pixelSize: 10; font.bold: true }
                 Txt { Layout.fillWidth: true; text: "LAST · RESULT"; color: root.inkDim; font.pixelSize: 10; font.bold: true }
             }
             ListView {
@@ -101,6 +101,7 @@ FloatingPanel {
                     readonly property bool isSel: !!root.sel && root.sel.timer === modelData.timer
                     width: ListView.view.width
                     height: 38
+                    radius: Theme.hl
                     color: isSel ? Theme.accent : (ma.containsMouse ? Theme.bgRaised : "transparent")
                     readonly property color ink: isSel ? Theme.onAccent : root.ink
                     RowLayout {

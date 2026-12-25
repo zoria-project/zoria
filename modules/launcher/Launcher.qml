@@ -908,28 +908,28 @@ PanelWindow {
                     // the name keeps its room; the line of hints beside it is what gives way (it cut the name to "RUN // 200 r…")
                     Layout.maximumWidth: cardColumn.width * (root.descentMode ? 1 : 0.7)     // the column's width, set from outside: the row's own, read in its own pass, made it rearrange again
                     elide: Text.ElideRight
-                    content: root.clipMode
+                    content: Theme.head(root.clipMode
                         ? "CLIPBOARD // " + (Clipboard.backend === "none" ? "no backend (install cliphist or run copyq)" : Clipboard.backend + " · " + root.results.length)
                         : root.noxMode ? "NOX // Enter hands it over; it answers in its window"
                         : root.locketMode ? "LOCKET // " + (!Locket.service ? "no keyring answered" : root.results.length + "  ·  Enter copies the password, Shift+Enter the login")
                         : root.showJob && root.autoJobId === 0 ? "JOBS // " + (Jobs.runningAll > 0 ? Jobs.runningAll + " running" : "nothing runs")
                         : root.showJob && Jobs.current ? "JOB #" + Jobs.current.id + " // " + (Jobs.current.running ? "running" : "exit " + Jobs.current.code)
                         : root.folder !== "" ? "RUN // " + (root.results.some(r => r.kind === "everywhere") ? "nothing here" : root.words === "" ? "newest files" : root.results.length + (root.results.length === 1 ? " result" : " results"))
-                        : root.descentMode && root.query.trim() === "" ? ["RUN"].concat(lgLoader.item ? lgLoader.item.trail.map(t => Theme.tonal ? t : t.toUpperCase()) : []).join(" › ")
+                        : root.descentMode && root.query.trim() === "" ? [Theme.say("RUN")].concat(lgLoader.item ? lgLoader.item.trail.map(t => Theme.plain ? t : t.toUpperCase()) : []).join(" › ")
                         : root.paletteMode ? "COMMAND // " + root.results.length + (Jobs.runningCount > 0 ? "  ·  " + Jobs.runningCount + " running" : "")
                         : root.classicMode ? (root.allPrograms ? (root.selectedCategory || "All Programs") : "Start")
                         : root.fullscreenMode ? "APPLICATION DASHBOARD // " + root.plasmaCategory
                         : root.lgMode && !root.descentMode ? "THROUGH THE LOOKING-GLASS // " + (root.query.trim() === "" ? root.apps.length + " curios" : root.results.length + " reflections")
                         : root.ccMode ? "DECK // " + (root.query.trim() === "" ? root.apps.length + " apps" : root.results.length + " matches")
                         : root.plasmaMode ? (Theme.tonal ? Theme.say(root.plasmaCategory) : "APPLICATIONS // " + root.plasmaCategory)
-                        : root.query.trim() === "" ? "RUN" : "RUN // " + root.found + (root.found === 1 ? " result" : " results")
+                        : root.query.trim() === "" ? "RUN" : "RUN // " + root.found + (root.found === 1 ? " result" : " results"))
                     font.family: Theme.fontDisplay
                     font.pixelSize: Theme.fontLarge
                 }
                 Txt {
                     visible: !root.descentMode
-                    text: root.fullscreenMode ? "FULLSCREEN · CATEGORIES · ESC CLOSE"
-                        : root.cornerMode ? (root.classicMode ? "Programs and places" : Theme.tonal ? "type to search · > commands · ; clipboard" : "APPLICATIONS")
+                    text: root.fullscreenMode ? Theme.say("FULLSCREEN · CATEGORIES · ESC CLOSE")
+                        : root.cornerMode ? (root.classicMode ? "Programs and places" : Theme.tonal ? "type to search · > commands · ; clipboard" : Theme.say("APPLICATIONS"))
                         : root.scanMode ? "> command   ; clipboard   : panels"
                         : "apps · windows · commands · math   ·   > command   ; clipboard   : panels   * passwords"
                     Layout.fillWidth: true
@@ -945,7 +945,7 @@ PanelWindow {
                 implicitHeight: root.descentMode ? 38 : Theme.tonal || root.lgMode ? 44 : 38
                 visible: !root.classicHome
                 color: Theme.tonal ? Theme.alpha(Theme.fg, 0.07) : Theme.bgAlt
-                radius: Theme.tonal ? Theme.soft(height / 2) : root.lgMode && !root.descentMode ? Math.min(Theme.radius, 10) : 0
+                radius: Theme.tonal ? Theme.soft(height / 2) : root.lgMode && !root.descentMode ? Math.min(Theme.radius, 10) : Theme.hl
                 border.width: Theme.tonal ? (input.activeFocus ? 1 : 0) : 1
                 border.color: Theme.tonal ? Theme.alpha(Theme.accent, 0.6) : root.lgMode && !root.descentMode ? Qt.alpha(Theme.amber, 0.55) : Theme.line
 
@@ -953,7 +953,7 @@ PanelWindow {
                     anchors.fill: parent
                     anchors.leftMargin: Theme.tonal ? 16 : 10
                     spacing: Theme.tonal ? 10 : 8
-                    Txt { id: searchPrompt; text: Theme.tonal ? Theme.gSearch : ">"; font.bold: !Theme.tonal; color: Theme.tonal ? Theme.fgDim : Theme.fg
+                    Txt { id: searchPrompt; text: Theme.plain ? Theme.gSearch : ">"; font.bold: !Theme.plain; color: Theme.tonal ? Theme.fgDim : Theme.fg
                           font.pixelSize: Theme.tonal ? Theme.fontLarge + 2 : Theme.fontLarge; height: parent.height; verticalAlignment: Text.AlignVCenter }
                     FolderLabel { id: folderLabel; launcher: root; height: parent.height; most: parent.width * 0.5; fontSize: Theme.fontNormal }
                     TextInput {
@@ -1340,7 +1340,7 @@ PanelWindow {
                             color: selected ? (root.glassDark ? Qt.alpha(Config.aeroGlowTint, 0.38) : root.glassStart ? "#cde8ff" : Theme.accent) : (classicMouse.containsMouse ? (root.glassDark ? Qt.alpha("white", 0.12) : root.glassStart ? "#eaf1fa" : Theme.bgRaised) : "transparent")
                             border.width: root.glassStart && selected ? 1 : 0
                             border.color: "#7da2ce"
-                            radius: root.glassStart ? 3 : 0
+                            radius: root.glassStart ? 3 : Theme.hl
 
                             RowLayout {
                                 anchors.fill: parent
@@ -1694,6 +1694,7 @@ PanelWindow {
                     readonly property string kind: modelData.kind
                     width: ListView.view.width
                     height: kind === "clip" ? (modelData.image ? 56 : 30) : 34
+                    radius: Theme.hl
                     color: sel ? Theme.accent : (rowMouse.containsMouse ? Theme.bgRaised : "transparent")
 
                     Row {

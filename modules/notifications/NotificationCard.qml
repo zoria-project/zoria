@@ -134,7 +134,7 @@ Box {
                     : Config.notificationStyle === "dialog"
                     ? (root.notif && root.notif.appName ? root.notif.appName : "System Message")
                     : Config.notificationStyle === "motif"
-                    ? "MESSAGE // " + (root.notif && root.notif.appName ? root.notif.appName.toUpperCase() : "SYSTEM")
+                    ? Theme.head("MESSAGE // " + (Theme.plain ? (root.notif && root.notif.appName ? root.notif.appName : "System") : root.notif && root.notif.appName ? root.notif.appName.toUpperCase() : "SYSTEM"))
                     : Theme.tag(root.notif && root.notif.appName ? root.notif.appName : "System")
                 color: root.critical ? Theme.critical : Theme.fgDim
                 font.pixelSize: Theme.fontSmall

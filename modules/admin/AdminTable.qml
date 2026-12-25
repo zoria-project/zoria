@@ -61,6 +61,7 @@ Item {
                 readonly property bool sel: index === Admin.rowIndex
                 width: ListView.view.width
                 height: 22
+                radius: Math.min(Theme.hl, 6)
                 color: sel ? Theme.accent : (rowMouse.containsMouse ? Theme.bgRaised : (index % 2 ? Theme.bgAlt : "transparent"))
 
                 Row {

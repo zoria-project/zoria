@@ -319,7 +319,7 @@ Column {
     Row {
         visible: root.monoChosen
         spacing: 4
-        Txt { text: "ICONS"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true; anchors.verticalCenter: parent.verticalCenter; rightPadding: 6 }
+        Txt { text: Theme.say("ICONS"); color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true; anchors.verticalCenter: parent.verticalCenter; rightPadding: 6 }
         Repeater {
             model: ["preset", "icons", "system"]
             Btn {

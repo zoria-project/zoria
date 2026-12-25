@@ -33,8 +33,8 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        anchors.margins: Theme.tonal ? Math.max(0, (parent.height - 38) / 2) : 0
-        radius: Theme.tonal ? 12 : 0
+        anchors.margins: Theme.tonal ? Math.max(0, (parent.height - 38) / 2) : Theme.hl > 0 ? 3 : 0
+        radius: Theme.tonal ? 12 : Theme.hl
         color: Theme.tonal ? (root.active ? Theme.accentSoft : mouse.containsMouse ? Theme.hoverLayer : "transparent")
             : root.active ? Theme.accent : (mouse.containsMouse ? (Theme.aeroBar ? Qt.alpha(Config.aeroGlowTint, 0.22) : Theme.bgRaised) : "transparent")
     }

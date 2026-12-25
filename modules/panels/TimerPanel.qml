@@ -65,7 +65,7 @@ FloatingPanel {
             spacing: Theme.gap
 
             // ------------------------------------------------ stopwatch
-            Txt { text: "STOPWATCH"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
+            Txt { text: Theme.say("STOPWATCH"); color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
             Txt {
                 Layout.alignment: Qt.AlignHCenter
                 text: Timers.fmt(Timers.swElapsed, true)
@@ -91,7 +91,7 @@ FloatingPanel {
                     width: ListView.view.width
                     font.pixelSize: Theme.fontSmall
                     color: Theme.fgDim
-                    text: "LAP " + String(modelData.n).padStart(2, "0") + "    +" + Timers.fmt(modelData.split, true) + "    " + Timers.fmt(modelData.total, true)
+                    text: Theme.say("LAP ") + String(modelData.n).padStart(2, "0") + "    +" + Timers.fmt(modelData.split, true) + "    " + Timers.fmt(modelData.total, true)
                 }
             }
 
@@ -100,7 +100,7 @@ FloatingPanel {
             // ------------------------------------------------ countdowns
             RowLayout {
                 Layout.fillWidth: true
-                Txt { Layout.fillWidth: true; text: "COUNTDOWN"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
+                Txt { Layout.fillWidth: true; text: Theme.say("COUNTDOWN"); color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
                 Btn { visible: Timers.timers.some(t => t.done); label: "CLEAR DONE"; flat: true; fontSize: 10; onClicked: Timers.clearDone() }
             }
             RowLayout {

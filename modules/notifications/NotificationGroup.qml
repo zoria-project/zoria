@@ -71,7 +71,7 @@ Box {
                 implicitWidth: countText.implicitWidth + 10
                 implicitHeight: countText.implicitHeight + 4
                 color: Theme.tonal ? Theme.accentSoft : Theme.bgRaised
-                radius: Theme.tonal ? height / 2 : 0
+                radius: Theme.tonal ? height / 2 : Math.min(Theme.hl, height / 2)
                 border.width: Theme.tonal ? 0 : 1
                 border.color: Theme.lineDim
                 Txt { id: countText; anchors.centerIn: parent; text: root.items.length; font.pixelSize: 10; font.bold: true; color: Theme.tonal ? Theme.accent : Theme.fg }

@@ -233,7 +233,7 @@ FloatingPanel {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 6
-                Txt { text: "PLAYER"; color: Theme.fgDim; font.pixelSize: 10; font.bold: true }
+                Txt { text: Theme.say("PLAYER"); color: Theme.fgDim; font.pixelSize: 10; font.bold: true }
                 Repeater {
                     model: Media.players
                     Btn {
@@ -245,7 +245,7 @@ FloatingPanel {
                     }
                 }
                 Item { Layout.fillWidth: true }
-                Txt { text: "OUTPUT"; color: Theme.fgDim; font.pixelSize: 10; font.bold: true }
+                Txt { text: Theme.say("OUTPUT"); color: Theme.fgDim; font.pixelSize: 10; font.bold: true }
                 Repeater {
                     model: Audio.sinks
                     Btn {

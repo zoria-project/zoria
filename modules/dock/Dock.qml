@@ -649,7 +649,7 @@ PanelWindow {
 
                 Txt {
                     width: parent.width
-                    text: menu.group ? "[ " + ((menu.group.entry ? menu.group.entry.name : menu.group.key).toUpperCase()) + " ]" : ""
+                    text: menu.group ? Theme.tag(menu.group.entry ? menu.group.entry.name : menu.group.key) : ""
                     color: Theme.fgDim
                     font.pixelSize: Theme.fontSmall
                     font.bold: true

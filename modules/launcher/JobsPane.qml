@@ -28,7 +28,7 @@ Rectangle {
     }
     function gb(bytes) { return bytes >= 1e9 ? (bytes / 1e9).toFixed(1) + " GB" : Math.round(bytes / 1e6) + " MB" }
     function home(path) { return String(path).replace(/^\/home\/[^/]+/, "~") }
-    readonly property string tag: !job ? "" : job.kind === "vm" ? "[ VM ]" : job.outside ? "[ BUILD ]" : "[ COMMAND ]"
+    readonly property string tag: !job ? "" : job.kind === "vm" ? Theme.tag("VM") : Theme.tag(Theme.say(job.outside ? "BUILD" : "COMMAND"))
     readonly property string says: {
         Jobs.rev
         const j = job

@@ -131,7 +131,7 @@ BarPopup {
                         readonly property bool owes: !!root.owed[Journal.dateKey(modelData)]      // a task of yours still open that day
                         width: Theme.px(36)
                         height: Theme.px(28)
-                        radius: Theme.tonal ? 8 : 0
+                        radius: Theme.tonal ? 8 : Math.min(8, Theme.hl)
                         color: isToday ? Theme.accent : (dayMouse.containsMouse ? Theme.bgRaised : "transparent")
                         border.width: isToday ? 0 : (isSelected ? 1 : dayMouse.containsMouse ? 1 : 0)
                         border.color: isSelected ? Theme.accent : Theme.lineDim

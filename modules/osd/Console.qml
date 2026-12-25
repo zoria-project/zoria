@@ -46,7 +46,7 @@ PanelWindow {
                     spacing: 8
                     Text { text: Theme.gTerminal; color: Theme.fgDim; font.family: Theme.font; font.pixelSize: 13 }
                     Text {
-                        text: Theme.tonal ? "Console" : "// CONSOLE"
+                        text: Theme.plain ? "Console" : "// CONSOLE"
                         color: Theme.fgDim
                         font.family: Theme.fontDisplay
                         font.pixelSize: Theme.fontSmall

@@ -220,7 +220,7 @@ Singleton {
             said[k] = true
             changed = true
             lastReminder = d.kind + " " + d.text
-            Quickshell.execDetached(["notify-send", "-a", "STRATA", "-i", "appointment-soon", d.kind + " // " + d.text, d.note])
+            Quickshell.execDetached(["notify-send", "-a", "STRATA", "-i", "appointment-soon", Theme.head(d.kind + " // " + d.text), d.note])
         }
         if (changed) { reminded = said; store() }
     }

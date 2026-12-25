@@ -6821,7 +6821,8 @@ public:
         welcomeEnabled = settings.value("welcome/enabled", true).toBool();
         aiEnabled = settings.value("ai/enabled", true).toBool();
         syntaxTheme = settings.value("syntaxTheme").toString();
-        look = settings.value("look", "graphite").toString();
+        // until a theme is picked: the desktop's colours where a ZORIA desktop has written them, else Graphite
+        look = settings.value("look", QFile::exists(apptheme::path()) ? "" : "graphite").toString();
         initLooks();
         if (syntaxTheme.isEmpty()) syntaxTheme = lookSyntax();   // the theme's own, until one is picked
 

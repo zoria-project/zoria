@@ -30,7 +30,7 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: root.open
         spacing: 6
-        Txt { text: "THEN"; color: Theme.fgFaint; font.pixelSize: 9 }
+        Txt { text: Theme.say("THEN"); color: Theme.fgFaint; font.pixelSize: 9 }
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: 24

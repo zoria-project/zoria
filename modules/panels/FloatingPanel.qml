@@ -207,7 +207,7 @@ FloatingWindow {
                         spacing: 8
                         TypeText {
                             visible: !root.aero
-                            content: (Theme.tonal ? "" : "// ") + root.panelTitle
+                            content: Theme.head("// " + root.panelTitle)
                             font.family: root.modern ? Theme.font : Theme.fontDisplay
                             font.pixelSize: root.modern ? Theme.fontNormal : Theme.fontLarge
                             font.bold: root.modern

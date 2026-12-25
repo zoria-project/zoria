@@ -32,7 +32,7 @@ ColumnLayout {
         }
     }
 
-    Txt { visible: root.showHeading; text: "QUICK TOGGLES"; font.bold: true; font.pixelSize: Theme.fontNormal }
+    Txt { visible: root.showHeading; text: Theme.say("QUICK TOGGLES"); font.bold: true; font.pixelSize: Theme.fontNormal }
     Txt {
         visible: root.showHeading
         Layout.fillWidth: true
@@ -44,7 +44,7 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        Txt { Layout.fillWidth: true; text: "GRID COLUMNS"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
+        Txt { Layout.fillWidth: true; text: Theme.say("GRID COLUMNS"); color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
         Btn { label: "−"; fontSize: 10; enabled: QuickToggles.columns > 1; onClicked: QuickToggles.setColumns(QuickToggles.columns - 1) }
         Txt { text: String(QuickToggles.columns); font.bold: true }
         Btn { label: "+"; fontSize: 10; enabled: QuickToggles.columns < 6; onClicked: QuickToggles.setColumns(QuickToggles.columns + 1) }
@@ -80,13 +80,13 @@ ColumnLayout {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 4
-                    Txt { text: "ROW " + ((row.item ? row.item.row : 0) + 1); color: Theme.fgDim; font.pixelSize: 10 }
+                    Txt { text: Theme.say("ROW ") + ((row.item ? row.item.row : 0) + 1); color: Theme.fgDim; font.pixelSize: 10 }
                     Btn { label: "−"; fontSize: 9; enabled: !!row.item && row.item.row > 0; onClicked: QuickToggles.shift(row.modelData, "row", -1) }
                     Btn { label: "+"; fontSize: 9; onClicked: QuickToggles.shift(row.modelData, "row", 1) }
-                    Txt { text: "COL " + ((row.item ? row.item.column : 0) + 1); color: Theme.fgDim; font.pixelSize: 10 }
+                    Txt { text: Theme.say("COL ") + ((row.item ? row.item.column : 0) + 1); color: Theme.fgDim; font.pixelSize: 10 }
                     Btn { label: "−"; fontSize: 9; enabled: !!row.item && row.item.column > 0; onClicked: QuickToggles.shift(row.modelData, "column", -1) }
                     Btn { label: "+"; fontSize: 9; enabled: !!row.item && row.item.column < QuickToggles.columns - 1; onClicked: QuickToggles.shift(row.modelData, "column", 1) }
-                    Txt { text: "SPAN " + (row.item ? row.item.span : 1); color: Theme.fgDim; font.pixelSize: 10 }
+                    Txt { text: Theme.say("SPAN ") + (row.item ? row.item.span : 1); color: Theme.fgDim; font.pixelSize: 10 }
                     Btn { label: "−"; fontSize: 9; enabled: !!row.item && row.item.span > 1; onClicked: QuickToggles.shift(row.modelData, "span", -1) }
                     Btn { label: "+"; fontSize: 9; enabled: !!row.item && row.item.column + row.item.span < QuickToggles.columns; onClicked: QuickToggles.shift(row.modelData, "span", 1) }
                     Item { Layout.fillWidth: true }
@@ -96,7 +96,7 @@ ColumnLayout {
     }
 
     Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.lineDim }
-    Txt { text: "ADD QUICK TOGGLE"; font.bold: true; font.pixelSize: Theme.fontSmall }
+    Txt { text: Theme.say("ADD QUICK TOGGLE"); font.bold: true; font.pixelSize: Theme.fontSmall }
     Field { id: titleField; Layout.fillWidth: true; placeholder: "Title" }
     RowLayout {
         Layout.fillWidth: true

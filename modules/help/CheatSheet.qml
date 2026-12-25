@@ -109,7 +109,7 @@ PanelWindow {
                 Layout.fillWidth: true
                 TypeText {
                     Layout.fillWidth: true
-                    content: Theme.tonal ? "Keyboard shortcuts" : "// KEYS"
+                    content: Theme.plain ? "Keyboard shortcuts" : "// KEYS"
                     font.family: Theme.fontDisplay
                     font.pixelSize: Theme.fontLarge
                 }

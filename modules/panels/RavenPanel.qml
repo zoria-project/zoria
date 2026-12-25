@@ -41,7 +41,7 @@ FloatingPanel {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 6
-                Txt { text: "THE DRIVE"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
+                Txt { text: Theme.say("THE DRIVE"); color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
                 Txt { Layout.fillWidth: true; elide: Text.ElideRight; color: RavenDrive.error !== "" ? Theme.critical : Theme.fgFaint; font.pixelSize: Theme.fontSmall; text: RavenDrive.summary }
                 Btn { visible: Config.ravenDrive; label: root.phoneShown ? "HIDE THE CODE" : "ADD A PHONE"; flat: true; fontSize: 10
                       onClicked: { root.phoneShown = !root.phoneShown; if (root.phoneShown) RavenDrive.makeQr() } }
@@ -132,7 +132,7 @@ FloatingPanel {
             // ---- what is waiting to be sent, and to whom
             Txt { visible: Raven.pending.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap
                   text: "Send " + Raven.pending.map(p => String(p).split("/").pop()).join(", ") + " to:" }
-            Txt { text: "ON YOUR NETWORK"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
+            Txt { text: Theme.say("ON YOUR NETWORK"); color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
             Txt { visible: Raven.peers.length === 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.fgFaint; font.pixelSize: Theme.fontSmall
                   text: Config.ravenOn ? "No other computer with RAVEN switched on is on this network now." : "Switch RAVEN on to see them and to be seen." }
             Repeater {
@@ -157,7 +157,7 @@ FloatingPanel {
             Btn { visible: Raven.pending.length > 0; label: "CANCEL"; flat: true; fontSize: 10; onClicked: Raven.pending = [] }
 
             // ---- what went across
-            Txt { visible: Raven.transfers.length > 0; text: "TRANSFERS"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
+            Txt { visible: Raven.transfers.length > 0; text: Theme.say("TRANSFERS"); color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
             Repeater {
                 model: Raven.transfers.slice().reverse()
                 ColumnLayout {

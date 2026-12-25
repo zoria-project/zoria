@@ -57,7 +57,7 @@ PanelWindow {
             { label: "Do not disturb", glyph: g(0xF009B), on: Notifs.dnd, run: () => { Notifs.dnd = !Notifs.dnd } },
             { label: "Night light", glyph: g(0xF0594), on: Display.night, run: () => Display.toggleNight() },
             { label: "Stay awake", glyph: g(0xF0176), on: SleepLock.active, run: () => SleepLock.toggle() },
-            { label: "Mute", glyph: g(0xF0581), on: Audio.muted, run: () => Audio.toggleMute() }
+            { label: "Sound", glyph: Audio.muted ? g(0xF0581) : g(0xF057E), on: !Audio.muted, run: () => Audio.toggleMute() }
         ] },
         { label: "Setup", glyph: g(0xF0493), items: [
             { label: "Network", glyph: g(0xF05A9), run: page("NETWORK") },
@@ -138,7 +138,7 @@ PanelWindow {
                 Layout.fillWidth: true
                 spacing: 8
                 Text {
-                    text: Theme.tonal ? Theme.gSearch : ">"
+                    text: Theme.plain ? Theme.gSearch : ">"
                     color: Theme.fgDim
                     font.family: Theme.font
                     font.pixelSize: Theme.fontLarge

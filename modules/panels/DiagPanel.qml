@@ -41,6 +41,8 @@ FloatingPanel {
         Txt { Layout.preferredWidth: 92; horizontalAlignment: Text.AlignRight; text: m.text; color: m.tint; font.pixelSize: Theme.fontSmall }
     }
     component Section: Txt {
+        property string words: ""
+        text: Theme.head(words)
         Layout.fillWidth: true
         Layout.topMargin: 6
         color: Theme.fgDim
@@ -68,7 +70,7 @@ FloatingPanel {
             // ------------------------------------------------ cpu
             Section {
                 visible: !!root.d
-                text: root.d ? "CPU // " + root.d.cpu.model : ""
+                words: root.d ? "CPU // " + root.d.cpu.model : ""
                 elide: Text.ElideRight
             }
             Txt {
@@ -113,7 +115,7 @@ FloatingPanel {
             // ------------------------------------------------ thermal
             Section {
                 visible: !!root.d
-                text: "THERMAL" + (Diag.tempHist.length ? "  //  hottest " + Diag.tempHist[Diag.tempHist.length - 1].toFixed(0) + "°C" : "")
+                words: "THERMAL" + (Diag.tempHist.length ? "  //  hottest " + Diag.tempHist[Diag.tempHist.length - 1].toFixed(0) + "°C" : "")
             }
             Sparkline {
                 visible: !!root.d && Diag.tempHist.length > 1
@@ -138,7 +140,7 @@ FloatingPanel {
             }
 
             // ------------------------------------------------ fans
-            Section { visible: !!root.d && root.d.fans.length > 0; text: "FANS" }
+            Section { visible: !!root.d && root.d.fans.length > 0; words: "FANS" }
             Repeater {
                 model: root.d ? root.d.fans : []
                 Meter {
@@ -158,7 +160,7 @@ FloatingPanel {
                     required property var modelData
                     Layout.fillWidth: true
                     spacing: 1
-                    Section { text: "GPU // " + modelData.vendor + " " + modelData.name + (modelData.state ? "  ·  " + modelData.state : "") }
+                    Section { words: "GPU // " + modelData.vendor + " " + modelData.name + (modelData.state ? "  ·  " + modelData.state : "") }
                     Meter { Layout.fillWidth: true; label: "load"; nerdIcon: "󰢮"; value: modelData.use || 0; text: root.pct(modelData.use) }
                     Meter {
                         visible: modelData.c != null
@@ -196,7 +198,7 @@ FloatingPanel {
             // ------------------------------------------------ battery
             Section {
                 visible: !!root.d && !!root.d.battery
-                text: root.d && root.d.battery ? "BATTERY // " + root.d.battery.name + (root.d.battery.model ? " " + root.d.battery.model : "") : ""
+                words: root.d && root.d.battery ? "BATTERY // " + root.d.battery.name + (root.d.battery.model ? " " + root.d.battery.model : "") : ""
             }
             Meter {
                 visible: !!root.d && !!root.d.battery
@@ -218,7 +220,7 @@ FloatingPanel {
             }
 
             // ------------------------------------------------ memory
-            Section { visible: !!root.d; text: "MEMORY" }
+            Section { visible: !!root.d; words: "MEMORY" }
             Meter {
                 visible: !!root.d
                 Layout.fillWidth: true

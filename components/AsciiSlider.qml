@@ -21,6 +21,7 @@ Item {
     readonly property bool smooth: Config.meterStyle === "smooth"
     readonly property bool graphical: smooth || (Config.meterStyle === "blocks" && Config.surfaceStyle !== "hud")
     readonly property real fraction: Math.max(0, Math.min(1, value))
+    TextMetrics { id: longest; font.family: Theme.font; font.pixelSize: Theme.fontSmall; font.bold: true; text: "Brightness" }     // one room for every name, so that the bars line up
     TextMetrics { id: glyph; font.family: Theme.terminalFont; font.pixelSize: Theme.fontNormal; text: "M" }
 
     Row {
@@ -31,10 +32,10 @@ Item {
 
         Text {
             id: lbl
-            width: 44
+            width: Theme.plain ? Math.ceil(longest.advanceWidth) + 6 : 44
             elide: Text.ElideRight
             textFormat: Text.PlainText
-            text: root.label
+            text: Theme.say(root.label)
             color: labelMouse.containsMouse ? Theme.fg : Theme.fgDim
             font.family: Theme.font
             font.pixelSize: Theme.fontSmall

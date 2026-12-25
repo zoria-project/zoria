@@ -61,7 +61,7 @@ GridLayout {
                 spacing: 6
                 Txt { Layout.fillWidth: true; text: modelData.text; elide: Text.ElideRight; font.family: Theme.terminalFont; font.pixelSize: Theme.fontSmall
                       color: modelData.action === "deny" || modelData.action === "reject" ? Theme.fg : Theme.fgDim }
-                Txt { visible: modelData.ours; text: "FATHOM"; color: Theme.fgFaint; font.pixelSize: 9 }
+                Txt { visible: modelData.ours; text: Theme.say("FATHOM"); color: Theme.fgFaint; font.pixelSize: 9 }
             }
         }
         Txt { visible: Sonar.firewall.present && (Sonar.firewall.rules || []).length === 0 && Sonar.ready; text: "no rules of your own"; color: Theme.fgFaint; font.pixelSize: Theme.fontSmall }

@@ -68,7 +68,7 @@ Item {
                 id: titleRow
                 anchors.centerIn: parent
                 spacing: 8
-                Text { id: titleText; textFormat: Text.PlainText; text: "[ " + mod.title + " ]"; color: Theme.fg; font.family: Theme.fontDisplay; font.pixelSize: 18 }
+                Text { id: titleText; textFormat: Text.PlainText; text: Theme.tag(mod.title); color: Theme.fg; font.family: Theme.fontDisplay; font.pixelSize: 18 }
                 Text { visible: mod.note !== ""; textFormat: Text.PlainText; text: mod.note; color: Theme.fgDim; font.family: Theme.fontDisplay; font.pixelSize: 14; anchors.verticalCenter: parent.verticalCenter }
             }
         }

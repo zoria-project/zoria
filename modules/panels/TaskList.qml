@@ -56,7 +56,7 @@ PanelWindow {
                     id: row
                     required property var modelData
                     required property int index
-                    width: ListView.view.width; height: 22
+                    width: ListView.view.width; height: 22; radius: Math.min(Theme.hl, 6)
                     color: index === root.sel ? Theme.accent : "transparent"
                     Text { x: 8; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 16; elide: Text.ElideRight
                            textFormat: Text.PlainText

@@ -59,7 +59,7 @@ Grid {
                      : trayMouse.containsMouse ? Theme.bgRaised : "transparent"
                 anchors.topMargin: root.glass ? 4 : 0
                 anchors.bottomMargin: root.glass ? 4 : 0
-                radius: root.glass ? 2 : 0
+                radius: root.glass ? 2 : root.keys ? 0 : Math.min(Theme.hl, height / 2)
                 border.width: root.glass && trayMouse.containsMouse ? 1 : 0
                 border.color: Qt.alpha("white", 0.55)
             }

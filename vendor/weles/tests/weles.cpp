@@ -1039,6 +1039,24 @@ struct IntegrationTest {
         QTest::qWait(30);
         check(!win.runView && win.panel->count() == 2, "the panel closes");
     }
+    // until a theme is picked: the desktop's colours where ZORIA has written them, else Graphite; a picked one stays
+    static void firstLook(const QTemporaryDir &tmp) {
+        for (auto name : {"ZORIA_PROFILE_STATE", "REVISH_PROFILE_STATE", "ZAIAC_PROFILE_STATE"}) qunsetenv(name);      // never the look of the desktop this runs on
+        QSettings settings(WELES_HOME, "weles");
+        settings.remove("look");
+        { Weles win; check(win.look == "graphite", "no desktop: graphite"); }
+        const auto path = apptheme::path();
+        check(path.startsWith(tmp.path()), "a state folder of its own");
+        QDir().mkpath(QFileInfo(path).path());
+        QFile f(path);
+        check(f.open(QIODevice::WriteOnly) && f.write(R"({"preset":"TEST","bg":"#f4f1ea","fg":"#222222"})") > 0, "a desktop's look");
+        f.close();
+        { Weles win; check(win.look.isEmpty() && win.theme.bg == "#f4f1ea", "the desktop's colours"); }
+        settings.setValue("look", "lilac");
+        { Weles win; check(win.look == "lilac" && win.theme.bg != "#f4f1ea", "a picked theme stays"); }
+        settings.remove("look");
+        QFile::remove(path);
+    }
     static void firstSteps() {
         using S = weles::FirstSteps;
         Weles win;
@@ -2326,6 +2344,7 @@ int main(int argc, char **argv) {
     if (argc > 1 && QByteArray(argv[1]) == "--learn") {   // tests/test_weles.sh runs this beside the rest
         QSettings(WELES_HOME, "weles").setValue("welcome/login", "");
         qputenv("XDG_DATA_HOME", tmp.filePath("data").toUtf8());
+        IntegrationTest::firstLook(tmp);
         IntegrationTest::changes(tmp);
 #ifdef WELES_VTERM
         IntegrationTest::running(tmp);
