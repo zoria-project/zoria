@@ -41,10 +41,10 @@ PanelWindow {
     function run(key) {
         close()
         if (key === "lock") Compositor.lock()
-        else if (key === "sleep") Quickshell.execDetached(["systemctl", "suspend"])
+        else if (key === "sleep") Compositor.power("suspend")
         else if (key === "logout") Compositor.logout()
-        else if (key === "restart") Quickshell.execDetached(["systemctl", "reboot"])
-        else if (key === "poweroff") Quickshell.execDetached(["systemctl", "poweroff"])
+        else if (key === "restart") Compositor.power("reboot")
+        else if (key === "poweroff") Compositor.power("poweroff")
     }
     function choose(i) {
         const c = choices[i]

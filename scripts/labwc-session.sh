@@ -13,6 +13,7 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 [ -z "${ZORIA_TEST:-}" ] || { echo "labwc-session.sh: inside a test; refusing" >&2; exit 1; }
 export ZORIA_COMPOSITOR=labwc                    # before the session is taken: it is labwc that has to stay alive
 . "$root/scripts/session-common.sh"
+zoria_bus "$0" "$@"
 zoria_session_init || { echo "No display or already supervised" >&2; exit 1; }
 # Preserve stable roots before selecting the session profile (never recurse).
 export ZORIA_BASE_CONFIG_HOME="${ZORIA_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}"
@@ -44,6 +45,7 @@ export ZORIA_PROFILE_STATE="$XDG_STATE_HOME" ZORIA_PROFILE_CONFIG="$XDG_CONFIG_H
 zoria_publish WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE SSH_AUTH_SOCK GNOME_KEYRING_CONTROL \
     XCURSOR_THEME XCURSOR_SIZE ZORIA_PROFILE_STATE ZORIA_PROFILE_CONFIG ZORIA_BASE_CONFIG_HOME ZORIA_BASE_STATE_HOME
 systemctl --user --no-block start labwc-session.target >/dev/null 2>&1 || true
+zoria_services                                   # where systemd is not: sound
 # built here, as you; again whenever its source is newer (a new mode, e.g. `watch` for the dock). A packaged ZORIA
 # (/usr/share/zoria, read-only) ships it built.
 helper="$root/bin/zoria-workspaces"

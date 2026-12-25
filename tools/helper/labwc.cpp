@@ -450,7 +450,7 @@ static void install() {
     write(config() + "/xdg-desktop-portal/labwc-portals.conf",
           "[preferred]\ndefault=gtk\norg.freedesktop.impl.portal.ScreenCast=wlr\norg.freedesktop.impl.portal.Screenshot=wlr\norg.freedesktop.impl.portal.Secret=gnome-keyring\n");
     write(dir() + "/autostart", "#!/bin/sh\nexec " + shellJoin({"sh", g_root + "/scripts/labwc-session.sh"}) + "\n");
-    write(dir() + "/shutdown", "#!/bin/sh\nsystemctl --user stop labwc-session.target\n");
+    write(dir() + "/shutdown", "#!/bin/sh\n[ ! -d /run/systemd/system ] || systemctl --user stop labwc-session.target\n");
     chmod((dir() + "/shutdown").c_str(), 0755);
     chmod((dir() + "/autostart").c_str(), 0755);
     printf("Installed: %s\n", dir().c_str());

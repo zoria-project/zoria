@@ -60,8 +60,8 @@ Singleton {
         const out = [{ label: "Lock Screen", run: () => Compositor.lock() }, { label: "Suspend", run: () => Compositor.suspend() }]
         if (Compositor.canHibernate) out.push({ label: "Hibernate", run: () => Compositor.hibernate() })
         return out.concat([null, { label: "Log Out", run: () => Compositor.logout() },
-                           { label: "Restart", run: () => Quickshell.execDetached(["systemctl", "reboot"]) },
-                           { label: "Shut Down", run: () => Quickshell.execDetached(["systemctl", "poweroff"]) }])
+                           { label: "Restart", run: () => Compositor.power("reboot") },
+                           { label: "Shut Down", run: () => Compositor.power("poweroff") }])
     }
 
     readonly property var desktopChoices: [

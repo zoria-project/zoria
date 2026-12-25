@@ -281,7 +281,7 @@ Item {
                 { kind: "act", glyph: "󰏖", label: "Packages & Updates (SYSADMIN)", badge: "pacman", desc: "Inspect installed packages, updates and system services.", run: () => { Ui.launcher = false; Sysadmin.open("packages") } },
                 { kind: "act", glyph: "󰚩", label: "Local AI Models (GGUF / llama)", badge: "COMPUTE", desc: "Download, configure and start local GGUF models for NOX.", run: () => { Ui.launcher = false; Sysadmin.open("aimodels") } },
                 { kind: "act", glyph: "󰡨", label: "Containers & Virtual Machines", badge: "COMPUTE", desc: "Manage Podman/Docker containers and libvirt VMs.", run: () => { Ui.launcher = false; Sysadmin.open("containers") } },
-                { kind: "act", glyph: "󰒋", label: "System Services (systemd)", badge: "units", desc: "Start, stop and inspect user & system units and logs.", run: () => { Ui.launcher = false; Sysadmin.open("units") } }
+                { kind: "act", glyph: "󰒋", label: "System Services", badge: "units", desc: "Start, stop and inspect user & system units and logs.", run: () => { Ui.launcher = false; Sysadmin.open("units") } }
             ]
         }
         if (node === "system") {
@@ -289,10 +289,10 @@ Item {
                 { kind: "act", glyph: "󰕮", label: trace ? "Open CONTROL" : "Open Control Salon", badge: "sidebar", desc: trace ? "The control centre at the side." : "Open the Control Salon at the side.", run: () => { Ui.launcher = false; Ui.sidebar = true } },
                 { kind: "act", glyph: Theme.gLock, label: "Lock Screen", badge: "hyprlock", desc: "Lock the current desktop session immediately.", run: () => { Ui.launcher = false; Compositor.lock() } },
                 { kind: "act", glyph: "󰑓", label: "Reload Desktop Shell", badge: "quickshell", desc: "Hot-reload the shell configuration without closing apps.", run: () => { Ui.launcher = false; ShellLock.reload(true) } },
-                { kind: "act", glyph: Theme.gSleep, label: "Suspend", badge: "sleep", exact: true, desc: "Put the computer to sleep.", run: () => { Ui.launcher = false; Quickshell.execDetached(["systemctl", "suspend"]) } },
+                { kind: "act", glyph: Theme.gSleep, label: "Suspend", badge: "sleep", exact: true, desc: "Put the computer to sleep.", run: () => { Ui.launcher = false; Compositor.power("suspend") } },
                 { kind: "act", glyph: Theme.gLogout, label: "Log Out", badge: "end session", danger: true, desc: "Close the desktop session and return to the login greeter.", run: () => { Ui.launcher = false; Compositor.logout() } },
-                { kind: "act", glyph: Theme.gRestart, label: "Restart Computer", badge: "reboot", danger: true, desc: "Reboot the machine.", run: () => { Ui.launcher = false; Quickshell.execDetached(["systemctl", "reboot"]) } },
-                { kind: "act", glyph: Theme.gPower, label: "Shut Down", badge: "poweroff", danger: true, desc: "Power off the machine.", run: () => { Ui.launcher = false; Quickshell.execDetached(["systemctl", "poweroff"]) } }
+                { kind: "act", glyph: Theme.gRestart, label: "Restart Computer", badge: "reboot", danger: true, desc: "Reboot the machine.", run: () => { Ui.launcher = false; Compositor.power("reboot") } },
+                { kind: "act", glyph: Theme.gPower, label: "Shut Down", badge: "poweroff", danger: true, desc: "Power off the machine.", run: () => { Ui.launcher = false; Compositor.power("poweroff") } }
             ]
         }
         return []

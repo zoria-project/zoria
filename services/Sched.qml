@@ -1,10 +1,12 @@
-// Sched.qml — systemd timers + crontab (bin/zoria-helper sched), actions and a user-timer wizard.
+// Sched.qml — systemd timers + crontab (bin/zoria-helper sched), actions and a user-timer wizard. Without systemd (OpenRC)
+// there are no timers: yours are lines of your crontab, written here (cron.js).
 // System units need root: those actions go through pkexec (the panel steps aside for the dialog).
 pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.config
+import "cron.js" as Cron
 
 Singleton {
     id: root
@@ -12,6 +14,8 @@ Singleton {
     property var system: []
     property var user: []
     property var cron: []
+    property bool cronOnly: false     // no systemd: what repeats is cron's
+    property bool hasCron: true
     property bool loading: false
     property string output: ""        // last action output / logs
     property string outputTitle: ""
@@ -61,6 +65,11 @@ Singleton {
     function checkSchedule(schedule) {
         const s = String(schedule).trim()
         if (s === "") { preview = ""; return }
+        if (cronOnly) {
+            const c = Cron.cron(s)
+            preview = c ? "in your crontab: " + c : "cron cannot say that. Try: daily, Mon..Fri 09:00, *-*-* 18:30, every 15min, or cron's own five fields"
+            return
+        }
         const m = s.match(/^every\s+(.+)$/i)
         const cmd = m ? "systemd-analyze timespan " + q(m[1]) : "systemd-analyze calendar --iterations=3 " + q(s)
         const p = procComp.createObject(root, { title: "", then: out => { root.preview = out.trim() }, quiet: true })
@@ -71,6 +80,7 @@ Singleton {
         name = String(name).trim()
         if (!/^[A-Za-z0-9_.-]+$/.test(name)) { output = "name: letters, digits, . _ - only"; outputTitle = "new timer"; return false }
         if (String(command).trim() === "" || String(schedule).trim() === "") { output = "command and schedule are required"; outputTitle = "new timer"; return false }
+        if (cronOnly) return addCron(name, desc, schedule, command)
         // systemd unit syntax: quote for ExecStart, double % and $
         const exec = String(command).trim().replace(/[\r\n]+/g, "; ").replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/%/g, "%%").replace(/\$/g, "$$$$")
         const d = String(desc || command).replace(/[\r\n]+/g, " ").replace(/%/g, "%%")
@@ -86,6 +96,21 @@ Singleton {
         return true
     }
 
+    // ---- your crontab, where it is the one that repeats things (scripts/crontab.sh)
+    function crontab(title, args) {
+        const p = procComp.createObject(root, { title: title, then: () => reload() })
+        p.command = ["sh", Quickshell.shellPath("scripts/crontab.sh")].concat(args)
+        p.running = true
+    }
+    function addCron(name, desc, schedule, command) {
+        if (Cron.cron(schedule) === "") { output = "cron cannot say \"" + schedule + "\""; outputTitle = "new timer"; return false }
+        crontab("create " + name, ["add", name, Cron.line(name, desc || "", schedule, command)])
+        return hasCron
+    }
+    function removeCron(c) { crontab("remove // " + c.cmd, ["remove", c.line]) }
+    function runCron(c) { sh("run // " + c.cmd, c.cmd.replace(/\\%/g, "%"), null) }
+    function editCron() { Quickshell.execDetached([Config.terminal, "-e", "crontab", "-e"]) }
+
     Timer { id: later; interval: 1500; onTriggered: root.reload() }
 
     Process {
@@ -96,6 +121,7 @@ Singleton {
                 root.loading = false
                 try {
                     const d = JSON.parse(text)
+                    root.cronOnly = d.init !== "systemd"; root.hasCron = d.crontab !== false
                     root.system = d.system; root.user = d.user; root.cron = d.cron
                 } catch (e) { root.output = "could not read timers"; root.outputTitle = "error" }
             }

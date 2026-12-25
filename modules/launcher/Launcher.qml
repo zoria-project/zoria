@@ -303,6 +303,7 @@ PanelWindow {
     // arg: placeholder when the command takes an argument (optional: may be left empty);
     // cmd(arg) -> shell command, js(arg) -> in-shell action, tty -> run in the admin terminal
     function sq(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'" }
+    function sys(what) { return "sh " + sq(Quickshell.shellPath("scripts/system.sh")) + " " + what }      // with systemd or OpenRC
     readonly property var palette: [
         { name: "reload",       desc: "reload the shell",                        js: () => ShellLock.reload(true) },
         { name: "admin",        desc: "open the sysadmin panel",                 js: () => Ui.toggleAdmin() },
@@ -310,11 +311,11 @@ PanelWindow {
         { name: "lock",         desc: "lock the screen",                         js: () => Compositor.lock() },
         { name: "bug",          arg: "what happened", optional: true, desc: "save a bug report: screen, logs, versions → ~/zoria-bugs",
           js: a => Quickshell.execDetached(["sh", Quickshell.shellPath("scripts/bug-report.sh"), "--after", "0.8"].concat(a ? [a] : [])) },
-        { name: "suspend",      exact: true, desc: "suspend to RAM",                          cmd: () => "systemctl suspend" },
+        { name: "suspend",      exact: true, desc: "suspend to RAM",                          cmd: () => root.sys("suspend") },
         { name: "hibernate",    exact: true, hibernate: true, desc: "suspend to disk",        js: () => Compositor.hibernate() },
         { name: "logout",       exact: true, desc: "end this session",                        js: () => Compositor.logout() },
-        { name: "reboot",       exact: true, desc: "restart the machine",                     cmd: () => "systemctl reboot" },
-        { name: "poweroff",     exact: true, desc: "shut down",                               cmd: () => "systemctl poweroff" },
+        { name: "reboot",       exact: true, desc: "restart the machine",                     cmd: () => root.sys("reboot") },
+        { name: "poweroff",     exact: true, desc: "shut down",                               cmd: () => root.sys("poweroff") },
         { name: "kill",         arg: "process", desc: "terminate processes by name (SIGTERM)", cmd: a => "pkill -e -- " + sq(a) + " || echo 'no process named like that'" },
         { name: "kill9",        arg: "process", desc: "force-kill processes by name (SIGKILL)", cmd: a => "pkill -9 -e -- " + sq(a) + " || echo 'no process named like that'" },
         { name: "ps",           arg: "filter", optional: true, desc: "processes by memory, optional filter", cmd: a => "ps -eo pid,user,%cpu,%mem,rss,comm --sort=-%mem | " + (a ? "grep -i -- " + sq(a) : "head -n 25") },
@@ -326,12 +327,12 @@ PanelWindow {
         { name: "ping",         arg: "host", optional: true, desc: "ping a host 4 times",        cmd: a => "ping -c 4 -W 2 -- " + sq(a || "1.1.1.1") },
         { name: "trace",        arg: "host", optional: true, desc: "traceroute (ASCII path)",    cmd: a => sq(Quickshell.shellPath("bin/zoria-helper")) + " netmap trace " + sq(a || "1.1.1.1") },
         { name: "netmap",       desc: "who talks to whom right now",             cmd: () => sq(Quickshell.shellPath("bin/zoria-helper")) + " netmap map" },
-        { name: "dns",          arg: "name", optional: true, desc: "resolve a name",             cmd: a => "resolvectl query -- " + sq(a || "archlinux.org") + " 2>&1 || getent ahosts " + sq(a) },
-        { name: "flushdns",     desc: "flush systemd-resolved caches",           cmd: () => "resolvectl flush-caches && echo flushed" },
-        { name: "pipewire",     desc: "restart pipewire + wireplumber",          cmd: () => "systemctl --user restart pipewire pipewire-pulse wireplumber && echo restarted" },
-        { name: "plasmashell",  kde: true, desc: "restart plasmashell (wallpaper/desktop)",  cmd: () => "systemctl --user restart plasma-plasmashell && echo restarted" },
-        { name: "failed",       desc: "failed systemd units",                    cmd: () => "systemctl --failed --no-pager; systemctl --user --failed --no-pager" },
-        { name: "errors",       desc: "errors in this boot's journal",           cmd: () => "journalctl -b -p 3 --no-pager | tail -n 40" },
+        { name: "dns",          arg: "name", optional: true, desc: "resolve a name",             cmd: a => "resolvectl query -- " + sq(a || "archlinux.org") + " 2>/dev/null || getent ahosts " + sq(a || "archlinux.org") },
+        { name: "flushdns",     desc: "forget the names looked up so far",       cmd: () => root.sys("flush-dns") + " && echo flushed" },
+        { name: "pipewire",     desc: "restart pipewire + wireplumber",          cmd: () => root.sys("restart-audio") + " && echo restarted" },
+        { name: "plasmashell",  kde: true, desc: "restart plasmashell (wallpaper/desktop)",  cmd: () => root.sys("restart-plasma") + " && echo restarted" },
+        { name: "failed",       desc: "services that failed",                    cmd: () => root.sys("failed") },
+        { name: "errors",       desc: "errors in the system's log",              cmd: () => root.sys("errors") },
         { name: "df",           desc: "disk usage",                              cmd: () => "df -h -x tmpfs -x devtmpfs -x efivarfs" },
         { name: "updates",      desc: "pending package updates",                 cmd: () => "checkupdates 2>/dev/null || echo 'checkupdates not available (pacman-contrib)'" },
         { name: "update",       desc: "full system upgrade (in the admin SHELL pane)",         tty: true, cmd: () => "sudo pacman -Syu" },
@@ -379,7 +380,7 @@ PanelWindow {
         { name: "music",        arg: "file", optional: true, desc: "LACQUER — the music player: your library, playlists and equaliser; plays the argument", js: a => Quickshell.execDetached(["sh", Quickshell.shellPath("scripts/app.sh"), "music"].concat(a ? [a] : [])) },
         { name: "netmon",       desc: "FATHOM — live network monitor",             js: () => Panels.setOpen("net", true) },
         { name: "dl",           arg: "url", optional: true, desc: "SIPHON — downloads; a link adds it to the queue", js: a => { if (a) Downloads.add(a, "auto"); Panels.setOpen("dl", true) } },
-        { name: "sched",        desc: "ALMANAC — systemd timers and cron",        js: () => Panels.setOpen("sched", true) },
+        { name: "sched",        desc: "ALMANAC — timers and cron",        js: () => Panels.setOpen("sched", true) },
         { name: "jobs",         desc: "background jobs, builds and virtual machines",                    jobs: true },
         { name: "clearjobs",    desc: "forget finished jobs",                    js: () => Jobs.clearFinished() }
     ].filter(c => (!c.kde || !Compositor.nativeSession) && (!c.hibernate || Compositor.canHibernate))   // KDE-only commands outside KDE; hibernate where the machine can
@@ -1175,14 +1176,14 @@ PanelWindow {
                             Btn { Layout.fillWidth: true; flat: true; label: Theme.g(0xF0493); fontSize: 16; Accessible.name: "Settings"; onClicked: { Ui.launcher = false; Panels.setOpen("cfg", true) } }
                             Btn { Layout.fillWidth: true; flat: true; label: Theme.gLock; fontSize: 16; Accessible.name: "Lock"; onClicked: { Ui.launcher = false; Compositor.lock() } }
                             Btn { Layout.fillWidth: true; flat: true; label: Theme.gLogout; fontSize: 16; confirm: true; confirmLabel: "?"; Accessible.name: "Log out"; onClicked: { Ui.launcher = false; Compositor.logout() } }
-                            Btn { Layout.fillWidth: true; flat: true; label: Theme.gPower; fontSize: 16; confirm: true; confirmLabel: "?"; danger: true; Accessible.name: "Shut down"; onClicked: { Ui.launcher = false; Quickshell.execDetached(["systemctl", "poweroff"]) } }
+                            Btn { Layout.fillWidth: true; flat: true; label: Theme.gPower; fontSize: 16; confirm: true; confirmLabel: "?"; danger: true; Accessible.name: "Shut down"; onClicked: { Ui.launcher = false; Compositor.power("poweroff") } }
                         }
                         Btn { visible: !Theme.tonal || root.fullscreenMode; Layout.fillWidth: true; label: "SETTINGS"; onClicked: { Ui.launcher = false; Panels.setOpen("cfg", true) } }
                         Btn { visible: !Theme.tonal || root.fullscreenMode; Layout.fillWidth: true; label: "LOCK"; onClicked: { Ui.launcher = false; Compositor.lock() } }
                         // the application menu ends with the session, as on a workstation desktop: both ask before acting.
                         // Not on the full-screen dashboard (BLACKOUT): two buttons keep it clean; CONTROL has log out and shut down.
                         Btn { visible: !root.fullscreenMode && !Theme.tonal; Layout.fillWidth: true; label: "LOG OUT"; confirm: true; onClicked: { Ui.launcher = false; Compositor.logout() } }
-                        Btn { visible: !root.fullscreenMode && !Theme.tonal; Layout.fillWidth: true; label: "SHUT DOWN"; confirm: true; danger: true; onClicked: { Ui.launcher = false; Quickshell.execDetached(["systemctl", "poweroff"]) } }
+                        Btn { visible: !root.fullscreenMode && !Theme.tonal; Layout.fillWidth: true; label: "SHUT DOWN"; confirm: true; danger: true; onClicked: { Ui.launcher = false; Compositor.power("poweroff") } }
                     }
                 }
 
@@ -1524,12 +1525,12 @@ PanelWindow {
                         ShutdownButton {
                             Layout.fillWidth: true
                             actions: [
-                                { label: "Sleep", run: () => { Ui.launcher = false; Quickshell.execDetached(["systemctl", "suspend"]) } },
-                                { label: "Restart", run: () => { Ui.launcher = false; Quickshell.execDetached(["systemctl", "reboot"]) } },
+                                { label: "Sleep", run: () => { Ui.launcher = false; Compositor.power("suspend") } },
+                                { label: "Restart", run: () => { Ui.launcher = false; Compositor.power("reboot") } },
                                 { label: "Lock", run: () => { Ui.launcher = false; Compositor.lock() } },
                                 { label: "Log out", run: () => { Ui.launcher = false; Compositor.logout() } }
                             ]
-                            onShutdown: { Ui.launcher = false; Quickshell.execDetached(["systemctl", "poweroff"]) }
+                            onShutdown: { Ui.launcher = false; Compositor.power("poweroff") }
                         }
                     }
 

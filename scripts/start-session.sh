@@ -45,6 +45,10 @@ if [ -z "${ZORIA_TEST:-}" ] && [ -x "$pinned/qs" ]; then
     sh "$root/scripts/build-quickshell.sh" --check >/dev/null 2>&1 || { mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}/zoria" 2>/dev/null
         ( nice -n 19 sh "$root/scripts/build-quickshell.sh" --if-stale >"${XDG_CACHE_HOME:-$HOME/.cache}/zoria/quickshell-rebuild.log" 2>&1 & ); } || true
 fi
+# a session bus where the login brings none (no systemd --user): the compositor and all it starts live inside it
+bus=""
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ ! -S "${XDG_RUNTIME_DIR:-/-}/bus" ] && command -v dbus-run-session >/dev/null 2>&1; then bus="dbus-run-session --"; fi
+# shellcheck disable=SC2086
 case "$comp" in
     # Each compositor starts from ZORIA's own generated file: your own hyprland.lua / wayfire.ini are neither read nor changed.
     hyprland)
@@ -58,10 +62,10 @@ case "$comp" in
             conf="$cfg/hypr/zoria-session.lua"
         fi
         # through Hyprland's watchdog when there is one (0.57 warns when started without it), as the stock entry does
-        if command -v start-hyprland >/dev/null 2>&1; then exec start-hyprland -- -c "$conf"; fi
-        exec Hyprland -c "$conf" ;;
+        if command -v start-hyprland >/dev/null 2>&1; then exec $bus start-hyprland -- -c "$conf"; fi
+        exec $bus Hyprland -c "$conf" ;;
     wayfire)
         # Portals are set up by session.sh, for the stock session as well.
-        exec wayfire -c "$cfg/zoria/wayfire.ini" ;;
+        exec $bus wayfire -c "$cfg/zoria/wayfire.ini" ;;
     *) echo "usage: start-session.sh hyprland|wayfire" >&2; exit 1 ;;
 esac

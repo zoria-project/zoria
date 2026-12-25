@@ -102,7 +102,7 @@ static void suspendWhenFree() {
     powerSource(env("ZORIA_POWER_DIR", "/sys/class/power_supply"), battery, low);
     if (due.empty() || (battery && low) || !held()) {       // almost out of power: no app keeps it up until it dies
         if (!due.empty()) unlink(due.c_str());
-        run({"systemctl", "suspend"}, 20000);
+        run(power("suspend"), 20000);
     } else if (!exists(due)) writeFileAtomic(due, "");
 }
 

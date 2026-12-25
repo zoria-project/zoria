@@ -49,6 +49,7 @@ The recordings are made by `tests/showcase.py` in a private session, with a made
 - **A compositor:** Hyprland (tested on 0.57) or Wayfire (tested on 0.11); labwc works, experimentally.
 - **Quickshell** 0.3 and **Qt 6** (tested on Qt 6.12). The installer pins and builds its own Quickshell, see below.
 - A Wayland session; nothing of X11 is needed.
+- **systemd, or OpenRC with elogind.** Without systemd the power buttons and the sleep lock go through elogind, the session starts PipeWire, the SSH agent and (where there is none) the session bus itself, warnings about services come from `rc-status`, and ALMANAC keeps your timers in your crontab. This is tested against OpenRC's own tools, not yet on a machine that starts with it.
 
 ## Install (Arch Linux)
 

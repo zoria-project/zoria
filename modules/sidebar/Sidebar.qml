@@ -587,12 +587,12 @@ PanelWindow {
                 visible: ControlLayout.shown("session")
                 spacing: 6
                 Btn { Layout.fillWidth: true; label: Theme.gLock; fontSize: 16; onClicked: Compositor.lock() }
-                Btn { Layout.fillWidth: true; label: Theme.gSleep; fontSize: 16; confirm: true; onClicked: Quickshell.execDetached(["systemctl", "suspend"]) }
+                Btn { Layout.fillWidth: true; label: Theme.gSleep; fontSize: 16; confirm: true; onClicked: Compositor.power("suspend") }
                 Btn { Layout.fillWidth: true; visible: Compositor.canHibernate; label: "⏾"; fontSize: 16; confirm: true; onClicked: Compositor.hibernate() }
                 Btn { Layout.fillWidth: true; label: Theme.gLogout; fontSize: 16; confirm: true; danger: true
                       onClicked: Compositor.logout() }
-                Btn { Layout.fillWidth: true; label: Theme.gRestart; fontSize: 16; confirm: true; danger: true; onClicked: Quickshell.execDetached(["systemctl", "reboot"]) }
-                Btn { Layout.fillWidth: true; label: Theme.gPower; fontSize: 16; confirm: true; danger: true; onClicked: Quickshell.execDetached(["systemctl", "poweroff"]) }
+                Btn { Layout.fillWidth: true; label: Theme.gRestart; fontSize: 16; confirm: true; danger: true; onClicked: Compositor.power("reboot") }
+                Btn { Layout.fillWidth: true; label: Theme.gPower; fontSize: 16; confirm: true; danger: true; onClicked: Compositor.power("poweroff") }
             }
         }
 

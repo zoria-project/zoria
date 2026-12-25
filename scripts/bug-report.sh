@@ -54,7 +54,8 @@ esac
 [ -f "$HOME/.local/share/sddm/wayland-session.log" ] && tail -n 400 "$HOME/.local/share/sddm/wayland-session.log" > "$dir/wayland-session.log"
 st="${ZORIA_BASE_STATE_HOME:-${XDG_STATE_HOME:-$HOME/.local/state}}/zoria"
 [ -f "$st/session.log" ] && tail -n 400 "$st/session.log" > "$dir/session.log"          # started by the ZORIA greeter
-command -v journalctl >/dev/null 2>&1 && journalctl --user -b --since "-30min" --no-pager -n 400 > "$dir/journal.txt" 2>&1
+if command -v journalctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then journalctl --user -b --since "-30min" --no-pager -n 400 > "$dir/journal.txt" 2>&1
+else for f in /var/log/messages /var/log/syslog; do [ ! -r "$f" ] || tail -n 400 "$f" > "$dir/journal.txt"; done; fi
 
 # the settings in force: the preset, the options, the shell's own settings file
 cfg="${ZORIA_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}"

@@ -1,6 +1,7 @@
 # session-common.sh — what both session supervisors do the same way: the keyring, the SSH agent, the portals and the
 # user-wide environment. scripts/session.sh (Hyprland, Wayfire) and scripts/labwc-session.sh source it; it is never run
-# on its own. The two parts that touch your user-wide systemd (the SSH agent, publishing) refuse inside a test
+# on its own. The parts that touch your user-wide systemd (the SSH agent, publishing) or start
+# sound where there is none refuse inside a test
 # (ZORIA_TEST); tests/portals_session.py runs the others in a private session, on a bus and a keyring of its own.
 # Names here start with zoria_ / _rv_: the supervisors' own variables are not touched.
 
@@ -92,12 +93,35 @@ zoria_shell_ended() {
     export ZORIA_SAFE
 }
 
+# Whether systemd starts this machine; OpenRC and others have no systemd --user, so the session does its part itself.
+# ZORIA_INIT=openrc says so in the tests.
+zoria_systemd() { case "${ZORIA_INIT:-}" in systemd) ;; "") [ -d /run/systemd/system ] ;; *) return 1 ;; esac; }
+
+# A session bus: systemd --user brings one, elsewhere the login may have none. Then the supervisor starts again inside one
+# of its own, which ends with it. Usage: zoria_bus "$0" "$@", before anything else.
+zoria_bus() {
+    [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ ! -S "${XDG_RUNTIME_DIR:-/-}/bus" ] || return 0
+    command -v dbus-run-session >/dev/null 2>&1 || { echo "ZORIA: no session bus and no dbus-run-session to start one" >&2; return 0; }
+    exec dbus-run-session -- sh "$@"
+}
+
+# What systemd --user would have started: PipeWire. Never in a test.
+zoria_services() {
+    [ -z "${ZORIA_TEST:-}" ] || return 0
+    zoria_systemd && return 0
+    sh "$root/scripts/audio-start.sh" >/dev/null 2>&1 9>&- || true
+}
+
 # Keyring: SDDM's PAM (pam_gnome_keyring) normally has the daemon running and the login keyring unlocked; --start then
 # only hands back its sockets and turns on the components. Started here from a TTY it is locked until the first prompt.
 # It owns org.freedesktop.secrets (LOCKET, browsers, the Secret portal).
 zoria_keyring() {
     command -v gnome-keyring-daemon >/dev/null 2>&1 || return 0
-    eval "$(gnome-keyring-daemon --start --components=pkcs11,secrets)"
+    # LOCKET as the keyring (its own switch wrote that file): without systemd its drop-in is not read, so the part it
+    # answers for is left out here
+    _rv_parts=pkcs11,secrets
+    zoria_systemd || ! grep -qs "# made by LOCKET" "${XDG_DATA_HOME:-$HOME/.local/share}/dbus-1/services/org.freedesktop.secrets.service" || _rv_parts=pkcs11
+    eval "$(gnome-keyring-daemon --start --components=$_rv_parts)"
     [ -n "${GNOME_KEYRING_CONTROL:-}" ] && export GNOME_KEYRING_CONTROL
     return 0
 }
@@ -106,6 +130,16 @@ zoria_keyring() {
 # `enable --now` is a one-time opt-in, harmless when it is already on; without it SSH_AUTH_SOCK would point nowhere.
 zoria_ssh_agent() {
     [ -z "${ZORIA_TEST:-}" ] || return 0
+    if ! zoria_systemd; then                                    # the agent itself, on the same socket
+        [ -z "${SSH_AUTH_SOCK:-}" ] || return 0
+        for _rv_a in /usr/lib/gcr-ssh-agent /usr/libexec/gcr-ssh-agent /usr/lib64/gcr-ssh-agent; do
+            [ -x "$_rv_a" ] && mkdir -p "$XDG_RUNTIME_DIR/gcr" || continue
+            start "$_rv_a" "$XDG_RUNTIME_DIR/gcr"
+            export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/gcr/ssh"
+            return 0
+        done
+        return 0
+    fi
     command -v systemctl >/dev/null 2>&1 || return 0
     systemctl --user enable --now gcr-ssh-agent.socket >/dev/null 2>&1 || true
     systemctl --user is-active gcr-ssh-agent.socket >/dev/null 2>&1 && export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/gcr/ssh"
@@ -183,6 +217,13 @@ zoria_publish() {
     for _rv_v in "$@"; do
         eval "[ -n \"\${$_rv_v:-}\" ]" && _rv_vars="$_rv_vars $_rv_v"
     done
+    if ! zoria_systemd; then                                    # the bus starts the portals itself, with this environment
+        # shellcheck disable=SC2086
+        dbus-update-activation-environment $_rv_vars >/dev/null 2>&1 || true
+        dbus-send --session --type=method_call --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.StartServiceByName \
+            string:org.freedesktop.impl.portal.desktop.zoria uint32:0 >/dev/null 2>&1 || true
+        return 0
+    fi
     # shellcheck disable=SC2086
     dbus-update-activation-environment --systemd $_rv_vars >/dev/null 2>&1 || true
     systemctl --user try-restart xdg-desktop-portal-gtk.service xdg-desktop-portal-wlr.service xdg-desktop-portal-zoria.service >/dev/null 2>&1 || true

@@ -1,4 +1,4 @@
-// SchedPanel.qml — systemd timers (user / system) and crontab; run now, enable, logs,
+// SchedPanel.qml — systemd timers (user / system) and crontab (the crontab alone where there is no systemd); run now, enable, logs,
 // edit, and a wizard that creates user timers in ~/.config/systemd/user.
 import QtQuick
 import QtQuick.Layouts
@@ -14,10 +14,14 @@ FloatingPanel {
     defaultHeight: 600
     minWidth: 520
     minHeight: 340
-    subtitle: Sched.loading ? "reading timers…" : Sched.user.length + " user · " + Sched.system.length + " system · " + Sched.cron.length + " cron"
+    subtitle: Sched.loading ? "reading timers…" : Sched.cronOnly ? Sched.cron.length + " in your crontab" : Sched.user.length + " user · " + Sched.system.length + " system · " + Sched.cron.length + " cron"
 
     property string tab: "user"       // user | system | cron | new
     property var sel: null
+    property var job: null            // the picked line of the crontab
+    readonly property bool cronOnly: Sched.cronOnly
+    onCronOnlyChanged: if (cronOnly && (tab === "user" || tab === "system")) tab = "cron"
+    Component.onCompleted: if (cronOnly) tab = "cron"
     readonly property var rows: tab === "user" ? Sched.user : tab === "system" ? Sched.system : []
     onRowsChanged: if (sel) sel = rows.find(r => r.timer === sel.timer) || null
 
@@ -66,7 +70,7 @@ FloatingPanel {
         Row {
             spacing: 4
             Repeater {
-                model: [["user", "USER TIMERS"], ["system", "SYSTEM TIMERS"], ["cron", "CRONTAB"], ["new", "+ NEW TIMER"]]
+                model: (root.cronOnly ? [] : [["user", "USER TIMERS"], ["system", "SYSTEM TIMERS"]]).concat([["cron", "CRONTAB"], ["new", "+ NEW TIMER"]])
                 Btn {
                     required property var modelData
                     label: modelData[1]
@@ -156,14 +160,32 @@ FloatingPanel {
             visible: root.tab === "cron"
             clip: true
             model: Sched.cron
-            delegate: RowLayout {
+            delegate: Rectangle {
+                id: c
                 required property var modelData
+                readonly property bool isSel: root.cronOnly && !!root.job && root.job.line === modelData.line
                 width: ListView.view.width
                 height: 24
-                Txt { Layout.preferredWidth: 150; text: modelData.when; font.pixelSize: Theme.fontSmall; font.bold: true }
-                Txt { Layout.fillWidth: true; text: modelData.cmd; color: root.inkDim; font.pixelSize: Theme.fontSmall; elide: Text.ElideRight }
+                radius: Theme.hl
+                color: isSel ? Theme.accent : "transparent"
+                RowLayout {
+                    anchors.fill: parent
+                    Txt { Layout.preferredWidth: 150; text: c.modelData.when; color: c.isSel ? Theme.onAccent : root.ink; font.pixelSize: Theme.fontSmall; font.bold: true }
+                    Txt { Layout.fillWidth: true; text: c.modelData.cmd + (c.modelData.name ? "  ·  " + c.modelData.name : ""); color: c.isSel ? Theme.onAccent : root.inkDim; font.pixelSize: Theme.fontSmall; elide: Text.ElideRight }
+                }
+                MouseArea { anchors.fill: parent; enabled: root.cronOnly; onClicked: root.job = c.modelData }
             }
-            Txt { anchors.centerIn: parent; visible: parent.count === 0; text: "-- no crontab (crontab -e to add) --"; color: root.inkFaint; font.pixelSize: Theme.fontSmall }
+            Txt { anchors.centerIn: parent; visible: parent.count === 0; text: Sched.hasCron ? "-- no crontab (crontab -e to add) --" : "-- no cron here: cronie, dcron or fcron brings one --"; color: root.inkFaint; font.pixelSize: Theme.fontSmall }
+        }
+
+        Flow {
+            Layout.fillWidth: true
+            visible: root.tab === "cron" && root.cronOnly && Sched.hasCron
+            spacing: 4
+            Txt { text: root.job ? root.job.cmd : "select a line"; color: root.inkDim; font.pixelSize: 10; height: 22; width: 170; elide: Text.ElideRight }
+            Btn { label: "RUN NOW"; fontSize: 10; enabled: !!root.job; confirm: true; onClicked: Sched.runCron(root.job) }
+            Btn { label: "EDIT ↗"; fontSize: 10; onClicked: Sched.editCron() }
+            Btn { label: "DELETE"; fontSize: 10; danger: true; confirm: true; enabled: !!root.job; onClicked: { Sched.removeCron(root.job); root.job = null } }
         }
 
         // ------------------------------------------------ wizard
@@ -172,7 +194,7 @@ FloatingPanel {
             Layout.fillHeight: true
             visible: root.tab === "new"
             spacing: 6
-            Txt { text: "NEW USER TIMER  //  ~/.config/systemd/user"; color: root.inkDim; font.pixelSize: Theme.fontSmall; font.bold: true }
+            Txt { text: "NEW USER TIMER  //  " + (root.cronOnly ? "your crontab" : "~/.config/systemd/user"); color: root.inkDim; font.pixelSize: Theme.fontSmall; font.bold: true }
             GridLayout {
                 Layout.fillWidth: true
                 columns: 2
@@ -206,7 +228,7 @@ FloatingPanel {
                     anchors.fill: parent
                     anchors.margins: 8
                     verticalAlignment: Text.AlignTop
-                    text: Sched.preview || "the schedule preview appears here (systemd-analyze)"
+                    text: Sched.preview || (root.cronOnly ? "what cron is told appears here" : "the schedule preview appears here (systemd-analyze)")
                     color: Sched.preview ? root.ink : root.inkFaint
                     font.pixelSize: Theme.fontSmall
                     wrapMode: Text.WrapAnywhere
@@ -215,9 +237,9 @@ FloatingPanel {
             RowLayout {
                 Btn {
                     label: "CREATE + ENABLE"
-                    onClicked: if (Sched.createUserTimer(fName.text, fCmd.text, fWhen.text, fDesc.text)) root.tab = "user"
+                    onClicked: if (Sched.createUserTimer(fName.text, fCmd.text, fWhen.text, fDesc.text)) root.tab = root.cronOnly ? "cron" : "user"
                 }
-                Txt { text: "runs as you, logs: LOGS button or journalctl --user -u <name>"; color: root.inkFaint; font.pixelSize: 10 }
+                Txt { text: root.cronOnly ? "runs as you; what it prints goes to your local mail, if the system has any" : "runs as you, logs: LOGS button or journalctl --user -u <name>"; color: root.inkFaint; font.pixelSize: 10 }
             }
         }
 

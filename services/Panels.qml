@@ -25,7 +25,7 @@ Singleton {
         { key: "net", glyph: 0xF0437, hint: "network",   label: "FATHOM",    alias: "netmon",    desc: "who your programs talk to, what can be reached, the firewall, live traffic", hosted: true },
         { key: "dl", glyph: 0xF01DA, hint: "downloads",    label: "SIPHON",    alias: "downloads", desc: "recordings, whole or a part, files and torrents (separate process)", external: true, app: "siphon" },
         { key: "scrim", glyph: 0xF0E09, hint: "wallpapers", label: "SCRIM",     alias: "wallpapers", desc: "wallpapers, still and living: your folders, scenes, pictures from the net when you ask (separate process)", external: true, app: "scrim" },
-        { key: "sched", glyph: 0xF00F0, hint: "schedules", label: "ALMANAC",   alias: "sched",     desc: "systemd timers and cron", hosted: true },
+        { key: "sched", glyph: 0xF00F0, hint: "schedules", label: "ALMANAC",   alias: "sched",     desc: "timers and cron", hosted: true },
         { key: "commands", glyph: 0xF018D, hint: "control blocks", label: "COMMANDS", alias: "commands", desc: "create, order and remove custom CONTROL blocks" },
         { key: "wires", glyph: 0xF1398, hint: "when this, do that", label: "PATCHBAY", alias: "patchbay", desc: "cables from what happens to what is done: a build ends, a notice shows" },
         { key: "cfg", glyph: 0xF0493, hint: "settings",   label: "SETTINGS",  alias: "settings",  desc: "system settings, appearance, tuner and plugins", hosted: true }

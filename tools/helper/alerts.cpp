@@ -105,7 +105,8 @@ static long long oomKills() {
 // the last process the kernel killed, when its log can be read ("Out of memory: Killed process 1234 (name) …")
 static std::string oomVictim() {
     int status = 1;
-    std::string text = run({"journalctl", "-k", "-o", "cat", "--no-pager", "-n", "400", "-g", "Killed process"}, 3000, &status);
+    std::string text = systemd() ? run({"journalctl", "-k", "-o", "cat", "--no-pager", "-n", "400", "-g", "Killed process"}, 3000, &status)
+                                 : run({"dmesg"}, 3000, &status);       // may be root's to read: then no name is given
     std::string name;
     for (auto& line : split(text, '\n')) {
         size_t open = line.find("Killed process"), a = line.find('(', open), b = line.find(')', a == std::string::npos ? 0 : a);
@@ -118,7 +119,22 @@ static std::string oomVictim() {
 // means it was killed, most often for memory, which has a warning of its own.
 static bool isScope(const std::string& unit) { return unit.size() > 6 && unit.compare(unit.size() - 6, 6, ".scope") == 0; }
 
+// what OpenRC calls crashed: a service that should run and does not
+static js::Value crashed(bool user) {
+    js::Value out = js::Value::array();
+    int status = 1;
+    std::vector<std::string> argv = {sbin("rc-status")};
+    if (user) argv.push_back("--user");
+    argv.push_back("--crashed");
+    for (auto& line : split(run(argv, 4000, &status), '\n')) {
+        auto w = splitWs(line);
+        if (status == 0 && w.size() == 1) out.push(w[0]);
+    }
+    return out;
+}
+
 static js::Value failedUnits(bool user) {
+    if (!systemd()) return crashed(user);
     std::vector<std::string> argv = {"systemctl"};
     if (user) argv.push_back("--user");
     argv.insert(argv.end(), {"--failed", "--no-legend", "--plain", "--no-pager"});

@@ -483,7 +483,7 @@ Singleton {
     function suspend() {
         side = ""
         lastAction = "suspend"
-        if (!dryRun) Quickshell.execDetached(["systemctl", "suspend"])
+        if (!dryRun) Compositor.power("suspend")
     }
     // the performance profile, through power-profiles-daemon when it is there ("" = it is not)
     property string profile: ""

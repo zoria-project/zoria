@@ -167,8 +167,9 @@ ShellRoot {
     }
 
     function power(what) {
-        if (Quickshell.env("ZORIA_GREETER_DRY") === "1") { message = "would run: systemctl " + what; return }
-        Quickshell.execDetached(["systemctl", what])
+        if (Quickshell.env("ZORIA_GREETER_DRY") === "1") { message = "would run: " + what; return }
+        // by systemd, or by elogind where OpenRC starts the machine
+        Quickshell.execDetached(["sh", "-c", "[ -d /run/systemd/system ] && exec systemctl \"$1\"; exec loginctl \"$1\"", "sh", what])
     }
 
     // ---------------------------------------------------------------- the screen (one per output)

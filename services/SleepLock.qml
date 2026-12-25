@@ -1,5 +1,5 @@
 // SleepLock.qml — "caffeine": keeps the machine awake while active.
-//   * logind inhibitor (systemd-inhibit): blocks suspend and idle actions
+//   * logind inhibitor (systemd-inhibit, elogind-inhibit): blocks suspend and idle actions
 //     (+ the lid switch when Config.sleepLockLid is true)
 //   * KDE inhibitor (kde-inhibit): PowerDevil stops dimming, screen-off and auto-lock
 // Both helpers watch this shell's process and exit within ~2 s after it is gone, so a
@@ -45,15 +45,15 @@ Singleton {
             "w=\"while kill -0 $$ 2>/dev/null; do sleep 2; done\"; a=''; b=''; "
             + "stop() { for p in $a $b; do pkill -P \"$p\" 2>/dev/null; kill \"$p\" 2>/dev/null; done; exit 0; }; "
             + "trap stop TERM INT HUP; "
-            + "systemd-inhibit --who=zoria --why='sleep lock (zoria)' --what=" + root.what + " --mode=block sh -c \"$w\" & a=$!; "
+            + "sh \"$1\" inhibit --who=zoria --why='sleep lock (zoria)' --what=" + root.what + " --mode=block sh -c \"$w\" & a=$!; "
             + "if [ ${ZORIA_COMPOSITOR:-kwin} = kwin ] && command -v kde-inhibit >/dev/null 2>&1; then kde-inhibit --power --screenSaver sh -c \"$w\" & b=$!; fi; "
-            + "wait $a"]
+            + "wait $a", "sh", Quickshell.shellPath("scripts/system.sh")]
         onExited: (code, status) => {
             // the inhibitor died on its own (e.g. polkit refused the lid lock)
             if (root.active) {
                 root.active = false
                 Quickshell.execDetached(["notify-send", "-a", "ZORIA", "-i", "dialog-warning",
-                    "Sleep lock ended", "systemd-inhibit exited (" + code + ")"])
+                    "Sleep lock ended", "the inhibitor exited (" + code + ")"])
             }
         }
     }

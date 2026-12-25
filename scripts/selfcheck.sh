@@ -112,7 +112,9 @@ if [ "$BACKEND" = "labwc" ]; then
         echo "bin/zoria-helper: built"
     fi
     line "ssh agent (gcr-ssh-agent; gnome-keyring 50+ has no ssh component)"
-    if systemctl --user is-active gcr-ssh-agent.socket >/dev/null 2>&1; then
+    if [ ! -d /run/systemd/system ]; then
+        pgrep -u "$(id -u)" -x gcr-ssh-agent >/dev/null && echo "gcr-ssh-agent: running" || echo "gcr-ssh-agent: not running (the session starts it when gcr is installed)"
+    elif systemctl --user is-active gcr-ssh-agent.socket >/dev/null 2>&1; then
         echo "gcr-ssh-agent.socket: active"
         [ -n "${SSH_AUTH_SOCK:-}" ] && echo "SSH_AUTH_SOCK: $SSH_AUTH_SOCK" || echo "SSH_AUTH_SOCK: unset in this shell"
     else
@@ -140,7 +142,7 @@ if [ "$BACKEND" = "labwc" ]; then
     pgrep -af swayidle || echo "swayidle: not running"
     pgrep -af hyprlock || echo "hyprlock: not running (expected unless locked)"
     pgrep -af polkit-.*-authentication-agent || echo "polkit agent: not running"
-    systemctl --user is-active labwc-session.target 2>/dev/null |
+    [ ! -d /run/systemd/system ] || systemctl --user is-active labwc-session.target 2>/dev/null |
         sed 's/^/labwc-session.target: /'
 elif [ "$BACKEND" = "hyprland" ] || [ "$BACKEND" = "wayfire" ]; then
     line "is $BACKEND running"

@@ -20,6 +20,9 @@ std::string readStdin();
 bool writeFileAtomic(const std::string& path, const std::string& content);
 bool makeDirs(const std::string& path);
 bool exists(const std::string& path);
+std::string sbin(const std::string& name);       // a program that may lie in /sbin, which a user's PATH often leaves out
+bool systemd();                                 // whether systemd starts this machine (else OpenRC, mostly); ZORIA_INIT says it instead
+std::vector<std::string> power(const std::string& what);      // suspend, reboot…: systemctl's, or elogind's loginctl's
 std::vector<std::string> listDir(const std::string& path);
 
 std::vector<std::string> splitWs(const std::string& s);

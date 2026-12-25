@@ -1,5 +1,6 @@
 // system.cpp — small readers the shell asks now and then.
-//   zoria-helper sched            systemd timers (system and user) and your crontab, for the SCHEDULED panel
+//   zoria-helper sched            systemd timers (system and user) and your crontab, for the SCHEDULED panel; without
+//                                 systemd only the crontab, and "init" says so
 //   zoria-helper mono-theme NAME  whether an icon theme is drawn in one colour ("true" / "false")
 #include "common.hpp"
 #include "parts.hpp"
@@ -94,10 +95,14 @@ static js::Value timers(bool user) {
 static js::Value cron() {
     js::Value rows = js::Value::array();
     static const std::regex var("^\\w+=");
+    std::string name;                                               // ZORIA's mark above a line: "# ZORIA: name — words"
     for (auto& line : split(run({"sh", "-c", "crontab -l 2>/dev/null"}, 10000), '\n')) {
         std::string s = trim(line);
-        if (s.empty() || s[0] == '#' || std::regex_search(s, var)) continue;
+        if (startsWith(s, "# ZORIA: ")) { name = s.substr(9); continue; }
+        if (s.empty() || s[0] == '#' || std::regex_search(s, var)) { name.clear(); continue; }
         js::Value r = js::Value::object();
+        r.set("line", line).set("name", name);
+        name.clear();
         if (s[0] == '@') {
             auto sp = s.find_first_of(" \t");
             rows.push(r.set("when", s.substr(0, sp)).set("cmd", sp == std::string::npos ? "" : trim(s.substr(sp))));
@@ -124,7 +129,11 @@ static js::Value cron() {
 
 int main(const std::vector<std::string>&) {
     js::Value out = js::Value::object();
-    printf("%s\n", js::dump(out.set("system", timers(false)).set("user", timers(true)).set("cron", cron())).c_str());
+    const bool sd = systemd();
+    int none = 1;
+    run({"sh", "-c", "command -v crontab"}, 3000, &none);
+    out.set("init", sd ? "systemd" : "openrc").set("crontab", none == 0);
+    printf("%s\n", js::dump(out.set("system", sd ? timers(false) : js::Value::array()).set("user", sd ? timers(true) : js::Value::array()).set("cron", cron())).c_str());
     return 0;
 }
 

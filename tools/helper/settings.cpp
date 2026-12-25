@@ -15,12 +15,40 @@
 
 #include <cmath>
 #include <filesystem>
+#include <regex>
 #include <stdexcept>
 
 using namespace helper;
 namespace fs = std::filesystem;
 
 // ---------------------------------------------------------------------------------------------------- input
+// localectl's and timedatectl's answers where there is no systemd: the files they would write
+static std::string firstMatch(const std::string& path, const std::string& pattern) {
+    std::string text;
+    std::smatch m;
+    if (!readFile(path, text)) return "";
+    for (auto& line : split(text, '\n')) if (std::regex_search(line, m, std::regex(pattern))) return m[1].str();
+    return "";
+}
+static std::string plainLayout() {
+    std::string v = firstMatch("/etc/X11/xorg.conf.d/00-keyboard.conf", "\"XkbLayout\"\\s+\"([^\"]+)\"");
+    if (v.empty()) v = firstMatch("/etc/default/keyboard", "^\\s*XKBLAYOUT=\"?([A-Za-z,_-]+)");
+    if (v.empty()) v = firstMatch("/etc/conf.d/keymaps", "^\\s*keymap=\"?([A-Za-z]{2})(?![A-Za-z])");      // the console's: "pl", "de-latin1"
+    return v.empty() ? "us" : v;
+}
+static std::string plainZone() {
+    std::error_code ec;
+    std::string at = fs::weakly_canonical("/etc/localtime", ec).string(), base = "/usr/share/zoneinfo/";
+    if (startsWith(at, base)) return at.substr(base.size());
+    std::string text;
+    if (readFile("/etc/timezone", text) && !trim(text).empty()) return trim(text);
+    return "UTC";
+}
+static std::string clockService() {                                 // the one that keeps the time, of those installed
+    for (auto s : {"chronyd", "ntpd", "openntpd", "ntpsec", "ntp-client"}) if (exists(std::string("/etc/init.d/") + s)) return s;
+    return "";
+}
+
 namespace nativeinput {
 
 struct Field { std::string key; js::Value def; std::string kind; std::vector<std::string> options; long long lo = 0, hi = 0; };
@@ -59,6 +87,7 @@ static js::Value load() {
 }
 
 static std::string systemLayout() {            // the layout the machine is set to, shown until one is chosen here
+    if (!systemd()) return plainLayout();
     for (auto& line : split(run({"localectl", "status"}, 3000), '\n'))
         if (line.find("X11 Layout") != std::string::npos) {
             size_t colon = line.find(':');
@@ -341,10 +370,13 @@ js::Value read() {
         errors.push("Power profiles are unavailable");
     }
     try {
-        std::string zone = must({"timedatectl", "show", "--property=Timezone", "--value"});
-        bool ntp = must({"timedatectl", "show", "--property=NTP", "--value"}) == "yes";
+        const bool sd = systemd();
+        std::string zone = sd ? must({"timedatectl", "show", "--property=Timezone", "--value"}) : plainZone(), clock = sd ? "" : clockService();
+        bool ntp = false;
+        if (sd) ntp = must({"timedatectl", "show", "--property=NTP", "--value"}) == "yes";
+        else if (!clock.empty()) for (auto& line : split(run({sbin("rc-update"), "show"}, 3000), '\n')) { auto w = splitWs(line); if (w.size() > 2 && w[0] == clock) ntp = true; }
         fields.push(field("timezone", "TIME", "Time zone (for example Europe/Warsaw)", "string", zone));
-        fields.push(field("ntp", "TIME", "Set time automatically", "bool", ntp));
+        if (sd || !clock.empty()) fields.push(field("ntp", "TIME", "Set time automatically", "bool", ntp));
     } catch (const std::exception&) {
         errors.push("Date and time service is unavailable");
     }
@@ -393,10 +425,13 @@ void set(const std::string& key, const js::Value& value) {
         std::string p = path.string();
         if (!startsWith(p, "/usr/share/zoneinfo/") || !fs::is_regular_file(path, ec) || startsWith(zone, "/"))
             throw std::invalid_argument("Unknown time zone");
-        must({"timedatectl", "set-timezone", zone}, 120000);
+        if (systemd()) must({"timedatectl", "set-timezone", zone}, 120000);
+        else must({"pkexec", "sh", "-c", "ln -sfn \"/usr/share/zoneinfo/$1\" /etc/localtime && printf '%s\\n' \"$1\" > /etc/timezone", "sh", zone}, 120000);
     } else if (key == "ntp") {
         bool on = coerce("bool", value, {}, 0, 0).b;
-        must({"timedatectl", "set-ntp", on ? "true" : "false"}, 120000);
+        if (systemd()) must({"timedatectl", "set-ntp", on ? "true" : "false"}, 120000);
+        else if (std::string clock = clockService(); clock.empty()) throw std::invalid_argument("No clock service is installed: chrony or ntp brings one");
+        else must({"pkexec", "sh", "-c", on ? "rc-update add \"$1\" default && rc-service \"$1\" start" : "rc-update --all del \"$1\"; rc-service \"$1\" stop", "sh", clock}, 120000);
     } else if (key == "locale") {
         std::string locale = coerce("string", value, {}, 0, 0).s;
         auto normalize = [](std::string s) {

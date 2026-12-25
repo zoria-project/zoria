@@ -19,6 +19,7 @@ comp=${1:-}
 case "$comp" in hyprland|wayfire) ;; *) echo "usage: session.sh hyprland|wayfire" >&2; exit 1 ;; esac
 export ZORIA_COMPOSITOR=$comp QT_QPA_PLATFORMTHEME="$(sh "$root/scripts/qt-theme.sh")"      # kde when its platform theme is here (scripts/qt-theme.sh)
 . "$root/scripts/session-common.sh"
+zoria_bus "$0" "$@"
 zoria_session_init || { echo "No display or already supervised" >&2; exit 1; }
 # Preserve the stable roots, then move the shell (and what it starts) into the private profile shared by Hyprland and
 # Wayfire: presets write their colours, terminal and fetch files there, never into the files KDE reads.
@@ -51,6 +52,7 @@ export ZORIA_PROFILE_STATE="$XDG_STATE_HOME" ZORIA_PROFILE_CONFIG="$XDG_CONFIG_H
 zoria_publish WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE SSH_AUTH_SOCK GNOME_KEYRING_CONTROL \
     HYPRLAND_INSTANCE_SIGNATURE WAYFIRE_SOCKET XCURSOR_THEME XCURSOR_SIZE ZORIA_PROFILE_STATE ZORIA_PROFILE_CONFIG ZORIA_BASE_CONFIG_HOME ZORIA_BASE_STATE_HOME
 systemctl --user --no-block start "$comp-session.target" >/dev/null 2>&1 || true
+zoria_services                                   # where systemd is not: sound
 for agent in /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 /usr/lib/polkit-kde-authentication-agent-1; do
     if [ -x "$agent" ]; then start "$agent"; break; fi
 done

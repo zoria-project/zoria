@@ -45,7 +45,9 @@ echo "  sudo install -d -o greeter -g greeter /var/lib/zoria-greeter"
 echo "  sudo cp /etc/greetd/config.toml /etc/greetd/config.toml.before-zoria 2>/dev/null; sudo install -m644 '$stage/config.toml' /etc/greetd/config.toml"
 echo
 echo "Then switch the login manager (from the next boot; save your work first):"
-echo "  sudo systemctl disable sddm.service; sudo systemctl enable greetd.service"
+if [ -d /run/systemd/system ]; then echo "  sudo systemctl disable sddm.service; sudo systemctl enable greetd.service"
+else echo "  sudo rc-update del display-manager default; sudo rc-update add greetd default"; fi
 echo
 echo "Back to SDDM:"
-echo "  sudo systemctl disable greetd.service; sudo systemctl enable sddm.service"
+if [ -d /run/systemd/system ]; then echo "  sudo systemctl disable greetd.service; sudo systemctl enable sddm.service"
+else echo "  sudo rc-update del greetd default; sudo rc-update add display-manager default"; fi

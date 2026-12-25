@@ -17,12 +17,14 @@ Singleton {
     }
     // Hibernate is offered only where logind says the machine can do it (it needs swap at least as large as the memory in use).
     property bool canHibernate: false
-    function hibernate() { Quickshell.execDetached(["systemctl", "hibernate"]) }
-    function suspend() { Quickshell.execDetached(["systemctl", "suspend"]) }
+    function hibernate() { power("hibernate") }
+    function suspend() { power("suspend") }
+    // suspend, hibernate, reboot, poweroff: by systemd, or by elogind where OpenRC starts the machine
+    function power(what) { Quickshell.execDetached(["sh", Quickshell.shellPath("scripts/system.sh"), what]) }
     Process {
         running: true
-        command: ["busctl", "call", "org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager", "CanHibernate"]
-        stdout: StdioCollector { onStreamFinished: canHibernate = /"yes"/.test(text) }
+        command: ["sh", Quickshell.shellPath("scripts/system.sh"), "can-hibernate"]
+        stdout: StdioCollector { onStreamFinished: canHibernate = text.trim() === "yes" }
     }
     function lock() { Quickshell.execDetached(nativeSession ? ["sh", Quickshell.shellPath("scripts/labwc-lock.sh")] : ["loginctl", "lock-session"]) }
 }

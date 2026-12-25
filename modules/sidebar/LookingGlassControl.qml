@@ -621,11 +621,11 @@ PanelWindow {
                         visible: ControlLayout.shown("session")
                         spacing: 6
                         Btn { Layout.fillWidth: true; label: Theme.gLock; fontSize: 16; Accessible.name: "Lock"; onClicked: Compositor.lock() }
-                        Btn { Layout.fillWidth: true; label: Theme.gSleep; fontSize: 16; confirm: true; Accessible.name: "Suspend"; onClicked: Quickshell.execDetached(["systemctl", "suspend"]) }
+                        Btn { Layout.fillWidth: true; label: Theme.gSleep; fontSize: 16; confirm: true; Accessible.name: "Suspend"; onClicked: Compositor.power("suspend") }
                         Btn { Layout.fillWidth: true; visible: Compositor.canHibernate; label: "\u23FE"; fontSize: 16; confirm: true; Accessible.name: "Hibernate"; onClicked: Compositor.hibernate() }
                         Btn { Layout.fillWidth: true; label: Theme.gLogout; fontSize: 16; confirm: true; danger: true; Accessible.name: "Log out"; onClicked: Compositor.logout() }
-                        Btn { Layout.fillWidth: true; label: Theme.gRestart; fontSize: 16; confirm: true; danger: true; Accessible.name: "Restart"; onClicked: Quickshell.execDetached(["systemctl", "reboot"]) }
-                        Btn { Layout.fillWidth: true; label: Theme.gPower; fontSize: 16; confirm: true; danger: true; Accessible.name: "Power off"; onClicked: Quickshell.execDetached(["systemctl", "poweroff"]) }
+                        Btn { Layout.fillWidth: true; label: Theme.gRestart; fontSize: 16; confirm: true; danger: true; Accessible.name: "Restart"; onClicked: Compositor.power("reboot") }
+                        Btn { Layout.fillWidth: true; label: Theme.gPower; fontSize: 16; confirm: true; danger: true; Accessible.name: "Power off"; onClicked: Compositor.power("poweroff") }
                     }
                 }
             }

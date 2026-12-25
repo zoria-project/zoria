@@ -103,6 +103,16 @@ bool writeFileAtomic(const std::string& path, const std::string& content) {
     return false;
 }
 
+std::string sbin(const std::string& name) {
+    for (auto& d : split(env("PATH"), ':')) if (!d.empty() && exists(d + "/" + name)) return name;
+    for (auto d : {"/sbin/", "/usr/sbin/"}) if (exists(d + name)) return d + name;
+    return name;
+}
+bool systemd() {
+    const std::string said = env("ZORIA_INIT");
+    return said.empty() ? exists("/run/systemd/system") : said == "systemd";
+}
+std::vector<std::string> power(const std::string& what) { return {systemd() ? "systemctl" : "loginctl", what}; }
 bool exists(const std::string& path) {
     struct stat st;
     return stat(path.c_str(), &st) == 0;

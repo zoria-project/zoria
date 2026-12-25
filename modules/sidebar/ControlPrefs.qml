@@ -123,10 +123,10 @@ PanelWindow {
                 // --- Session
                 Row { visible: root.pane === 4; spacing: 8
                     Btn { label: "Lock"; onClicked: Compositor.lock() }
-                    Btn { label: "Suspend"; confirm: true; onClicked: Quickshell.execDetached(["systemctl", "suspend"]) }
+                    Btn { label: "Suspend"; confirm: true; onClicked: Compositor.power("suspend") }
                     Btn { label: "Log off"; confirm: true; danger: true; onClicked: Compositor.logout() }
-                    Btn { label: "Restart"; confirm: true; danger: true; onClicked: Quickshell.execDetached(["systemctl", "reboot"]) }
-                    Btn { label: "Power off"; confirm: true; danger: true; onClicked: Quickshell.execDetached(["systemctl", "poweroff"]) }
+                    Btn { label: "Restart"; confirm: true; danger: true; onClicked: Compositor.power("reboot") }
+                    Btn { label: "Power off"; confirm: true; danger: true; onClicked: Compositor.power("poweroff") }
                 }
             }
         }
