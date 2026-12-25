@@ -26,6 +26,15 @@ class Desktop(unittest.TestCase):
         for fn in ("about", "desktop", "label", "act"):
             self.assertRegex(door, rf"function {fn}\(")
             self.assertIn(f'shell.call({{"{fn}"', read("vendor/nox/src/core.hpp"))
+        for fn in ("look", "tell"):                                     # the colours a card shows; more about a part, read only
+            self.assertRegex(door, rf"function {fn}\(")
+
+    def test_no_secret_and_nothing_leaving_is_offered(self):
+        md = read("services/DesktopMd.qml")
+        code = "\n".join(line.split("//")[0] for line in md.splitlines())
+        for never in ("Locket", "Raven", "Clipboard"):
+            self.assertNotIn(never, code)
+        self.assertIn("if (!parts.includes(what)) return", md)
 
 
 class LocalOnly(unittest.TestCase):

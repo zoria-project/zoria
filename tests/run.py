@@ -99,6 +99,7 @@ SESSION = [
     ("nox-places", ["tests/nox_places.py"], ["wayfire"], 300),
     ("compute-models", ["tests/compute_models.py"], ["wayfire", "grim", "curl"], 300),
     ("nox-desktop", ["tests/nox_desktop.py"], ["wayfire", "grim", "foot"], 300),
+    ("nox-tools", ["tests/nox_tools.py"], ["wayfire"], 300),
     ("strata-panel", ["tests/strata_panel.py"], ["wayfire", "grim"], 300),
     ("strata-duties", ["tests/strata_duties.py"], ["wayfire", "grim"], 300),
     ("index-remind", ["tests/index_remind_session.py"], ["wayfire"], 300),

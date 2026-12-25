@@ -9,6 +9,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.config
+import "palette.js" as Palette
 
 Singleton {
     id: root
@@ -43,6 +44,40 @@ Singleton {
         Settings.set(Settings.schema.find(i => i.key === "ownPalettes"), m)
         current = n
         save()
+    }
+    // a new palette out of a few colours (palette.js), as it would be worn: { name, colors, moved, dark }, or null. A name
+    // that is taken gets a number: nothing that is there is written over.
+    function composed(text) {
+        const asked = Palette.parse(text)
+        const made = asked ? Palette.compose(asked.given) : null
+        if (!made) return null
+        let n = asked.name
+        for (let i = 2; pack(n); i++) n = asked.name + " " + i
+        return Object.assign({ name: n }, made)
+    }
+    function wearNew(made) {
+        const m = Object.assign({}, Config.ownPalettes || {})
+        m[made.name] = made.colors
+        Settings.set(Settings.schema.find(i => i.key === "ownPalettes"), m)
+        apply(made.name)
+    }
+    // the colours before the last ones NOX put on, for one step back (nothing kept over a restart)
+    property var before: null
+    function remember() {
+        const values = {}
+        for (const key of packKeys.concat(["surface", "panel"])) values[key] = String(Theme[key])
+        before = { current: current, values: values }
+    }
+    function undo() {
+        if (!before) return false
+        const was = before
+        before = null
+        for (const item of Settings.schema) if (item.target === "theme" && was.values[item.key] !== undefined) Settings.set(item, was.values[item.key])
+        current = was.current
+        status = current
+        save()
+        pushSoon()
+        return true
     }
     function forgetOwn(name) {
         const m = Object.assign({}, Config.ownPalettes || {})

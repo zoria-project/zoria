@@ -533,6 +533,8 @@ ShellRoot {
         function desktop(): string { return DesktopMd.text() }
         function allows(action: string): bool { return DesktopMd.allows(decodeURIComponent(action)) }
         function label(action: string): string { const a = decodeURIComponent(action); return DesktopMd.allows(a) ? DesktopMd.label(a) : "" }
+        function tell(part: string): string { return DesktopMd.tell(decodeURIComponent(part)) }              // more about one part, read without asking
+        function look(action: string): string { return DesktopMd.look(decodeURIComponent(action)) }          // the colours an action would put on
         function act(action: string): string {
             const a = decodeURIComponent(action), l = DesktopMd.allows(a) ? DesktopMd.label(a) : ""
             return l !== "" && DesktopMd.run(a) ? l : ""
