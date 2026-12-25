@@ -1,7 +1,7 @@
 # SYSADMIN
 
 The whole machine in one window: what runs and what it costs, the services, disks, containers, the network, packages and
-heat, with every command shown as it is given. (A working name.)
+heat, with every command shown as it is given.
 
 - **Processes as tasks.** A program with its windows and all it started is one line, with a name you know and its
   processor, memory, disk and graphics use, and the last minute. Open it to see its processes. What your session stands
