@@ -46,7 +46,7 @@ optdepends=(
     'cava: the visualizer'
     'snapper: system snapshots in the admin panel (btrfs)'
     'fish: the themed shell prompt'
-    'qmltermwidget: desktop and admin terminals'
+    'qmltermwidget: the drop-down console, desktop and admin terminals'
     'qt6-webengine: the TRAWL browser'
     'qt6-multimedia: video playback in Quick Look'
     'clang: C and C++ diagnostics in Weles via clangd'

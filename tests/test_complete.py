@@ -155,6 +155,16 @@ class ConsoleAndIdle(unittest.TestCase):
         self.assertIn('Reveal { id: rev; anchors.fill: parent; open: Ui.dropConsole; edge: "top"', c)
         self.assertNotIn("Key_Escape", c)                                  # Esc belongs to the programs inside
 
+    def test_no_declared_type_needs_the_optional_terminal(self):
+        """A type that imports a module that is not there stops the whole shell: such a file is only ever loaded by its name."""
+        files = {p: p.read_text() for d in ("modules", "components", "services", "config") for p in (ROOT / d).rglob("*.qml")}
+        files.update({ROOT / n: read(n) for n in ("shell.qml", "app.qml")})
+        needy = [p for p, text in files.items() if re.search(r"^import QMLTermWidget\b", text, re.M)]
+        self.assertGreaterEqual(len(needy), 3)
+        for p in needy:
+            users = [str(q.relative_to(ROOT)) for q, text in files.items() if q != p and re.search(rf"^[^/\n]*(?<![\w.\"]){p.stem}\s*\{{", text, re.M)]
+            self.assertEqual(users, [], f"{p.name} is declared there; load it with source: instead")
+
     def test_screens_go_dark_after_inactivity(self):
         sys.path.insert(0, str(ROOT / "tests/shim"))
         from desktop_settings import idle_policy

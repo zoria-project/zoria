@@ -2,12 +2,12 @@
 // top of the screen and back up, like the console of the old first-person games, and keeps its session between visits
 // (shell.qml keeps it once built). It wears the preset: its surface, the terminal palette (TerminalTheme), and the CRT
 // lines where the preset has them. Esc belongs to the programs in it (an editor needs it); the same key that brought it
-// closes it, or the × in its corner.
+// closes it, or the × in its corner. The terminal itself is ConsoleTerm.qml, loaded and not declared: its module comes
+// from the optional qmltermwidget package, and a missing import in a declared type stops the whole shell from loading.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
-import QMLTermWidget 2.0
 import qs.config
 import qs.services
 import qs.components
@@ -26,43 +26,7 @@ PanelWindow {
     visible: rev.shown
     WlrLayershell.namespace: "zoria-console"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: Ui.dropConsole ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-
-    property bool started: false
-    function start() {
-        if (started || term.width < 40 || term.height < 40) return
-        sync()
-        session.startShellProgram()
-        started = true
-        themePush.restart()
-    }
-    function focusTerm() { Qt.callLater(() => term.forceActiveFocus()) }
-    function hex(c) {
-        function byte(v) { return Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, "0") }
-        return "#" + byte(c.r) + byte(c.g) + byte(c.b)
-    }
-    function sync() {
-        const bg = TerminalTheme.bg
-        term.colorScheme = (bg.r * 0.299 + bg.g * 0.587 + bg.b * 0.114) > 0.55 ? "BlackOnWhite" : "WhiteOnBlack"
-        term.setBackgroundColor(TerminalTheme.bg)
-        term.setForegroundColor(TerminalTheme.fg)
-    }
-    function pushAnsi() {                                   // the 16 colours of the shell inside, from the preset
-        const pid = Number(session.getShellPID())
-        if (pid <= 0) { themePush.restart(); return }
-        Quickshell.execDetached(["sh", Quickshell.shellPath("scripts/terminal-theme.sh"), String(pid),
-            hex(TerminalTheme.bg), hex(TerminalTheme.fg), hex(TerminalTheme.critical), hex(TerminalTheme.amber),
-            hex(TerminalTheme.accent), hex(Theme.fgDim), hex(Theme.bgRaised), hex(Theme.line)])
-    }
-    Timer { id: themePush; interval: 220; onTriggered: root.pushAnsi() }
-    Connections {
-        target: TerminalTheme
-        function onBgChanged() { root.sync(); themePush.restart() }
-        function onFgChanged() { root.sync(); themePush.restart() }
-        function onAccentChanged() { themePush.restart() }
-    }
-    Connections { target: Ui; function onDropConsoleChanged() { if (Ui.dropConsole) { root.start(); root.focusTerm() } } }
-    Component.onCompleted: if (Ui.dropConsole) Qt.callLater(() => { root.start(); root.focusTerm() })
+    WlrLayershell.keyboardFocus: Ui.dropConsole && term.item ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     // it drops from the top edge and goes back up the same way (components/Reveal.qml)
     Reveal { id: rev; anchors.fill: parent; open: Ui.dropConsole; edge: "top"; distance: 48
@@ -91,7 +55,7 @@ PanelWindow {
                     Text {
                         Layout.fillWidth: true
                         textFormat: Text.PlainText
-                        text: AdminTerm.userShellName + "  ·  Super+` hides it, the session stays"
+                        text: term.item ? AdminTerm.userShellName + "  ·  Super+` hides it, the session stays" : "Super+` hides it"
                         color: Theme.fgFaint
                         font.family: Theme.font
                         font.pixelSize: Theme.fontSmall
@@ -99,21 +63,18 @@ PanelWindow {
                     }
                     Btn { flat: true; label: Theme.gClose; fontSize: 13; Accessible.name: "Hide the console"; onClicked: Ui.dropConsole = false }
                 }
-                QMLTermWidget {
+                Loader {
                     id: term
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    font.family: Theme.terminalFont
-                    font.pointSize: Math.max(8, Theme.fontNormal * 0.78)
-                    blinkingCursor: true
-                    session: QMLTermSession {
-                        id: session
-                        initialWorkingDirectory: String(Quickshell.env("HOME") || "/")
-                        shellProgram: AdminTerm.userShell
-                        onFinished: { root.started = false; Ui.dropConsole = false }       // `exit` closes it; the next visit starts anew
+                    focus: true
+                    source: "ConsoleTerm.qml"
+                    Txt {
+                        visible: term.status === Loader.Error
+                        anchors.centerIn: parent
+                        text: "The console needs QMLTermWidget (Qt 6), the package qmltermwidget"
+                        color: Theme.fg
                     }
-                    onWidthChanged: if (Ui.dropConsole) root.start()
-                    onHeightChanged: if (Ui.dropConsole) root.start()
                 }
             }
             Crt { anchors.fill: parent; z: 50; running: root.visible }
