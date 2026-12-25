@@ -103,7 +103,9 @@ static const js::Value& orObj(const js::Value& v) { static const js::Value empty
 static js::Value get(const js::Value& o, const std::string& k, const js::Value& def) { return o.has(k) ? o[k] : def; }
 
 std::string decoConf(const js::Value& t) {
-    const js::Value& tb = t["titlebar"];
+    js::Value tb = t["titlebar"];
+    // a see-through title bar shows the frame under it: where the frame is the accent it has a ground of its own (LICHEN, RAKU)
+    if (t["wayfire.titlebg"].truthy()) tb.set("bg", t["wayfire.titlebg"]);
     js::Value conf = js::Value::object();
     conf.set("title_height", tb["height"]).set("title_font", tb["font"]).set("title_size", tb["size"]).set("title_align", get(tb, "align", js::Value("left")))
         .set("title_bg_active", tb["bg"]).set("title_bg_inactive", get(tb, "bg_inactive", tb["bg"]))

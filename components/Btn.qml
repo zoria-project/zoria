@@ -70,7 +70,7 @@ Rectangle {
         : Config.liveGreen && active && !mouse.containsMouse ? Theme.live       // alive: gaslamp green
         : bevel ? (active || down ? Qt.darker(Theme.bgRaised, 1.14) : Theme.bgRaised)
         : aero ? (Theme.lightInk ? (down ? Qt.tint(Theme.bgRaised, Theme.alpha(Theme.accent, 0.55)) : hot ? Qt.tint(Theme.bgRaised, Theme.alpha(Theme.accent, 0.35)) : Theme.bgRaised)   // dark glass
-                         : (down ? "#b8ddf6" : hot ? "#d6ecfa" : "#e9edf1"))
+                         : (down ? Theme.glassHue(0.77, 0.843) : hot ? Theme.glassHue(0.78, 0.91) : "#e9edf1"))
         : down ? Qt.darker(armed || danger ? Theme.critical : Theme.accent, 1.22)
         : hot ? (armed || (danger && mouse.containsMouse) ? Theme.critical : Theme.accent)
         : (quiet || bevel || glass ? Theme.bgRaised : "transparent")

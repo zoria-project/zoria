@@ -1,22 +1,23 @@
-// GlossMeter.qml — the smooth green progress/volume bar: inset track, glossy green fill.
+// GlossMeter.qml — the smooth progress/volume bar: inset track, glossy fill in the preset's colour (Theme.meterInk).
 import QtQuick
 import qs.config
 
 Item {
     id: root
     property real value: 0
-    property color fill: "#2ec46b"
+    property color fill: Theme.meterInk
+    readonly property bool sky: Theme.aeroBar && !Theme.lightInk       // the glass taskbars' cool groove
     readonly property real v: isFinite(value) ? Math.max(0, Math.min(1, value)) : 0
     implicitWidth: 120
     implicitHeight: 14
 
     Rectangle {                                    // inset track
         anchors.fill: parent; radius: height / 2
-        color: "#dfe7f0"
-        border.width: 1; border.color: "#8fa6c4"
+        color: Theme.meterGroove
+        border.width: 1; border.color: root.sky ? "#8fa6c4" : Theme.line
         gradient: Gradient {
-            GradientStop { position: 0; color: "#c9d5e3" }
-            GradientStop { position: 1; color: "#eef3f8" }
+            GradientStop { position: 0; color: root.sky ? "#c9d5e3" : Qt.darker(Theme.meterGroove, 1.08) }
+            GradientStop { position: 1; color: root.sky ? "#eef3f8" : Qt.lighter(Theme.meterGroove, 1.06) }
         }
     }
     Rectangle {

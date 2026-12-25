@@ -911,6 +911,15 @@ class SystemLookTests(unittest.TestCase):
         t = tokens("standard")                            # frames that already work keep their colours
         self.assertEqual(wayfire.title_colours(t), (t["titlebar"]["bg"], t["border.inactive"], t["titlebar"]["fg"]))
 
+    def test_a_see_through_title_bar_is_never_filled_by_an_accent_frame(self):
+        # LICHEN and RAKU: the frame is the accent, and shone through as a teal and an orange bar that hid the close button
+        for preset in ("lichen", "raku", "porcelain"):
+            t = tokens(preset)
+            conf = dict(line.split(" = ", 1) for line in wayfire.deco_conf(t).splitlines() if " = " in line)
+            shown = conf["title_bg_active"] if not conf["title_bg_active"].endswith("00") or len(conf["title_bg_active"]) == 7 else conf["band_active"]
+            self.assertGreaterEqual(wayfire._contrast(conf["title_fg_active"], shown), 7, preset)
+            self.assertGreaterEqual(wayfire._contrast(t["buttons.colors"]["close_bg"], shown), 3, preset)
+
     def test_zsh_directory_has_a_config_and_the_presets_prompt(self):
         import zsh
         with tempfile.TemporaryDirectory() as home:

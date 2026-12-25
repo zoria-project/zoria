@@ -38,6 +38,7 @@ Singleton {
     readonly property color live: Config.liveGreen ? liveColor : accent
     property color bevelLight: "transparent"   // top and left bevel edge; transparent = derived from the surface
     property color bevelDark: "transparent"    // bottom and right bevel edge
+    property color meterFill: "transparent"    // the smooth meters and sliders (GlossMeter.qml); transparent = the accent (CIRRUS: its green)
     property color surface: bg           // windows, cards and overlays (glass presets)
     property color desktop: "transparent"   // the root behind the windows when no picture is set; transparent = the same as bg (RIO: a grey root, pale windows)
     property color panel: bg             // the bar and dock
@@ -132,10 +133,11 @@ Singleton {
     function luminance(c) { const f = v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b) }
     // the glass presets' own paper (the Settings, title bars, panels and balloons of CIRRUS and LAGOON): white with dark ink,
     // and on a dark glass (STARGLASS) dark with light ink, never the one's ink on the other's paper
+    function glassHue(s, l) { return Qt.hsla(Math.max(0, Config.glassTint.hslHue - 0.021), Config.glassTint.hslHue < 0 ? 0 : s, l, 1) }      // LAGOON's glass is green
     readonly property color aeroPaper: lightInk ? bgAlt : "#f5f7fa"
     readonly property color aeroPaperLow: lightInk ? bg : "#f0f5fa"            // the lower end of a balloon
-    readonly property color aeroPaperEdge: lightInk ? line : "#7d9aad"
-    readonly property color aeroFrame: lightInk ? bgRaised : "#b6ccdd"
+    readonly property color aeroPaperEdge: lightInk ? line : glassHue(0.226, 0.585)
+    readonly property color aeroFrame: lightInk ? bgRaised : glassHue(0.365, 0.79)
     readonly property color aeroInk: lightInk ? fg : "#222222"
     readonly property color aeroInkDim: lightInk ? fgDim : "#777777"
     readonly property color aeroHead: lightInk ? accentInk : "#003399"
@@ -147,6 +149,16 @@ Singleton {
     readonly property color onCritical: luminance(critical) > 0.18 ? "#141414" : "#ffffff"          // whichever stands out more on it
     function raised(a) { return Qt.tint(bg, lightInk ? Qt.rgba(1, 1, 1, a) : Qt.rgba(0, 0, 0, a * 0.7)) }          // a step off the ground, seen on dark and on pale
     readonly property color accentInk: { const a = luminance(accent), b = luminance(bgAlt); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) >= 3 ? accent : fg }
+    // the smooth meters: the fill in the accent, darker where a pale one would be lost on the groove (LAGOON's mint)
+    readonly property color meterGroove: lightInk ? Qt.tint(bgRaised, Qt.rgba(1, 1, 1, 0.08)) : aeroBar ? "#dfe7f0" : Qt.darker(bgAlt, 1.09)
+    readonly property color meterInk: {
+        if (meterFill.a > 0) return meterFill
+        let c = live
+        const g = luminance(meterGroove)
+        const apart = x => { const l = luminance(x); return (Math.max(l, g) + 0.05) / (Math.min(l, g) + 0.05) }
+        for (let i = 0; i < 6 && apart(c) < 2.4; i++) c = lightInk ? Qt.lighter(c, 1.15) : Qt.darker(c, 1.15)
+        return c
+    }
     // A name set off as a tag: "[ FIREFOX ]" in the terminal voices, the name itself under the tonal language.
     function tag(s) { return tonal ? String(s) : "[ " + String(s).toUpperCase() + " ]" }
 

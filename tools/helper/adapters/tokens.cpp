@@ -134,6 +134,10 @@ js::Value framePalette(const js::Value& t, const js::Value& p) {
         js::Value tb = t["titlebar"];
         tb.set("bg", get(p, "surface", p["bg"].str())).set("fg", get(p, "fgDim", p["fg"].str())).set("fg_active", p["fg"]);
         out.set("titlebar", tb);
+    } else if (t["titlebar"].truthy() && t["titlebar"]["bg"].str().size() == 9 && t["titlebar"]["bg"].str().substr(7) == "00") {
+        js::Value tb = t["titlebar"];                            // see-through: the accent frame would fill it (wayfire.cpp decoConf)
+        tb.set("fg", get(p, "fgDim", p["fg"].str())).set("fg_active", p["fg"]);
+        out.set("titlebar", tb).set("wayfire.titlebg", get(p, "bgRaised", get(p, "surface", p["bg"].str())));
     }
     return out;
 }

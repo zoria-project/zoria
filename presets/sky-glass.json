@@ -12,6 +12,7 @@
     "theme.fgFaint": "#6f8aa3",
     "theme.line": "#7fb5dd",
     "theme.lineDim": "#bcd9ef",
+    "theme.meterFill": "#2ec46b",
     "theme.accent": "#9fd3f5",
     "theme.critical": "#b3261e",
     "theme.onAccent": "#0b2a44",

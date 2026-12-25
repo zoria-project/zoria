@@ -69,18 +69,18 @@ Item {
             font.pixelSize: Theme.fontNormal
             anchors.verticalCenter: parent.verticalCenter
 
-            // smooth: green gloss meter with a glossy thumb
+            // smooth: a gloss meter with a glossy thumb
             GlossMeter {
                 visible: root.smooth
                 anchors.verticalCenter: parent.verticalCenter
                 x: 7; width: Math.max(1, parent.width - 14); height: 12
                 value: root.fraction
-                fill: root.muted ? "#9aa7b5" : "#2ec46b"
+                fill: root.muted ? Theme.fgFaint : Theme.meterInk
                 Rectangle {
                     x: root.fraction * (parent.width - 2) - width / 2 + 1
                     anchors.verticalCenter: parent.verticalCenter
                     width: 14; height: 20; radius: 4
-                    border.width: 1; border.color: "#6f87a6"
+                    border.width: 1; border.color: Theme.aeroBar ? "#6f87a6" : Theme.lightInk ? Theme.bg : Theme.fgFaint
                     gradient: Gradient {
                         GradientStop { position: 0; color: "#ffffff" }
                         GradientStop { position: 0.5; color: "#e3ebf4" }

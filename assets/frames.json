@@ -700,7 +700,7 @@
       },
       "titlebar": {
         "height": 34,
-        "bg": "#F6F3ED00",
+        "bg": "#EEF4F000",
         "fg": "#5D6B66",
         "fg_active": "#1F2B28",
         "font": "Inter",
@@ -724,7 +724,8 @@
       "cursor": {
         "theme": "zoria-porcelain",
         "size": 24
-      }
+      },
+      "wayfire.titlebg": "#D3DFD9"
     },
     "raku": {
       "border.width": 1,
@@ -748,7 +749,7 @@
       },
       "titlebar": {
         "height": 34,
-        "bg": "#F6F3ED00",
+        "bg": "#25232000",
         "fg": "#ADA69A",
         "fg_active": "#F0EBE2",
         "font": "Inter",
@@ -772,7 +773,8 @@
       "cursor": {
         "theme": "zoria-porcelain",
         "size": 24
-      }
+      },
+      "wayfire.titlebg": "#38342F"
     },
     "starglass": {
       "border.width": 2,
@@ -846,7 +848,7 @@
       },
       "titlebar": {
         "height": 32,
-        "bg": "#2F8FD88C",
+        "bg": "#2FA6A68C",
         "fg": "#000000",
         "fg_active": "#000000",
         "font": "Open Sans",

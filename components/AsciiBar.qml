@@ -27,6 +27,6 @@ Text {
         anchors.verticalCenter: parent.verticalCenter
         height: Math.max(10, Theme.fontSmall)
         value: root.normalizedValue
-        fill: root.normalizedValue > 0.9 ? "#d14a3c" : "#2ec46b"
+        fill: root.normalizedValue > 0.9 ? Theme.critical : Theme.meterInk
     }
 }
