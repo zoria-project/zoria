@@ -71,7 +71,10 @@ def main():
                 subprocess.run(["grim", str(SHOTS / f"nox-dress-{name}-{preset.lower().replace(' ', '-')}.png")], env=env, check=True)
 
             t0 = time.time()
-            while time.time() - t0 < 10 and not bg():                                  # the shell writes the programs' colours a moment after its start
+            def worn():
+                f = next(Path(env["XDG_STATE_HOME"]).rglob("app-theme.json"), None)
+                return json.loads(f.read_text())["preset"] if f else ""
+            while time.time() - t0 < 10 and worn() != preset:                          # the session starts in STANDARD's colours and puts this preset on a moment later
                 time.sleep(0.2)
             before = bg()
             check(before, f"the colours before are known ({before})")
